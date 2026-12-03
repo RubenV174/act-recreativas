@@ -1,58 +1,99 @@
 "use client";
 import { useState } from "react";
-import { HOY, REG, fmt, free, useStore } from "@/lib/store";
+import {
+  HOY,
+  REGISTRO_HUESPEDES,
+  formatDate,
+  free,
+  useStore,
+} from "@/lib/store";
 import { Alert, Badge, Dialog, PageHead } from "@/components/ui";
-
-type Res = { t: "success" | "destructive"; h: string; x: string };
+import {
+  Participante,
+  RespuestaRegistro,
+  SolicitudRegistro,
+} from "@/lib/schemas";
 
 /** Vista 2 · Ofrecer actividades (SRS-1 Consultar, SRS-2 Seleccionar, SRS-3 a SRS-6). */
 export default function Ofrecer() {
-  const { A, upd } = useStore();
+  const { actividades, update } = useStore();
   const [tipo, setTipo] = useState("Todos");
-  const [regId, setRegId] = useState<string | null>(null);
-  const [hab, setHab] = useState("");
-  const [res, setRes] = useState<Res | null>(null);
-  const L = A.filter(
-    (a) =>
-      a.e === "Programada" && a.d >= HOY && (tipo === "Todos" || a.t === tipo)
+  const [registrarId, setRegistrarId] = useState<string | null>(null);
+  const [habitacion, setHabitacion] = useState("");
+  const [respuesta, setRespuesta] = useState<RespuestaRegistro | null>(null);
+  const disponibles = actividades.filter(
+    (actividad) =>
+      actividad.estado === "Programada" &&
+      actividad.fecha >= HOY &&
+      (tipo === "Todos" || actividad.tipo === tipo)
   );
-  const sel = A.find((a) => a.id === regId);
+  const seleccionada = actividades.find(
+    (actividad) => actividad.id === registrarId
+  );
 
-  const close = () => {
-    setRegId(null);
-    setHab("");
-    setRes(null);
+  const cerrar = () => {
+    setRegistrarId(null);
+    setHabitacion("");
+    setRespuesta(null);
   };
   function registrar() {
-    if (!sel) return;
-    const h = hab.trim().toUpperCase();
-    if (!REG[h])
-      return setRes({
-        t: "destructive",
-        h: "R01 · Solo para clientes",
-        x: "No encontramos esa habitación. Las actividades son solo para huéspedes del hotel.",
-      });
-    if (free(sel) <= 0)
-      return setRes({
-        t: "destructive",
-        h: "R02 · Sin disponibilidad",
-        x: "La actividad no tiene cupo disponible.",
-      });
-    if (sel.P.some((p) => p.h === h))
-      return setRes({
-        t: "destructive",
-        h: "Ya registrado",
-        x: `${REG[h]} ya está inscrito en esta actividad.`,
-      });
-    upd(sel.id, (a) => ({
-      ...a,
-      P: [...a.P, { h, n: REG[h], eq: "N/A", a: null }],
-    }));
-    setRes({
-      t: "success",
-      h: "Registro confirmado",
-      x: `${REG[h]}, te esperamos el ${fmt(sel.d)} a las ${sel.i}. Recepción fue notificada.`,
+    if (!seleccionada) return;
+    const idHabitacion = habitacion.trim().toUpperCase();
+    const solicitud = SolicitudRegistro.safeParse({
+      actividadId: seleccionada.id,
+      idHabitacion,
     });
+    if (!solicitud.success) {
+      setRespuesta({
+        resultado: "rechazada",
+        codigo: "R01",
+        mensaje: solicitud.error.issues[0]?.message ?? "Solicitud inválida.",
+      });
+      return;
+    }
+    const participante: Participante = {
+      actividadId: solicitud.data.actividadId,
+      idHabitacion: solicitud.data.idHabitacion,
+      nombre: REGISTRO_HUESPEDES[idHabitacion] ?? "",
+      asistencia: "Pendiente",
+      equipo: "N/A",
+    };
+    if (!REGISTRO_HUESPEDES[idHabitacion])
+      return setRespuesta({
+        resultado: "rechazada",
+        codigo: "R01",
+        mensaje:
+          "No encontramos esa habitación. Las actividades son solo para huéspedes del hotel.",
+      });
+    if (free(seleccionada) <= 0)
+      return setRespuesta({
+        resultado: "rechazada",
+        codigo: "R02",
+        mensaje: "La actividad no tiene cupo disponible.",
+      });
+    if (
+      seleccionada.participantes.some(
+        (participante) => participante.idHabitacion === idHabitacion
+      )
+    )
+      return setRespuesta({
+        resultado: "rechazada",
+        codigo: "YA_REGISTRADO",
+        mensaje: `${REGISTRO_HUESPEDES[idHabitacion]} ya está inscrito en esta actividad.`,
+      });
+    update(seleccionada.id, (actividad) => ({
+      ...actividad,
+      participantes: [
+        ...actividad.participantes,
+        {
+          idHabitacion,
+          nombre: REGISTRO_HUESPEDES[idHabitacion],
+          equipo: "N/A",
+          asistencia: null,
+        },
+      ],
+    }));
+    setRespuesta({ resultado: "confirmada", participante });
   }
   return (
     <>
@@ -69,61 +110,71 @@ export default function Ofrecer() {
             className="in"
             style={{ width: 160 }}
             value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
+            onChange={(evento) => setTipo(evento.target.value)}
           >
-            {["Todos", "Torneo", "Recreativa"].map((o) => (
-              <option key={o}>{o}</option>
+            {["Todos", "Torneo", "Recreativa"].map((opcion) => (
+              <option key={opcion}>{opcion}</option>
             ))}
           </select>
         </div>
       </PageHead>
-      <Alert t="info" h="Solo para huéspedes">
+      <Alert tono="info" titulo="Solo para huéspedes">
         Las actividades son exclusivas para clientes del hotel.
       </Alert>
       <div className="ag">
-        {L.map((a) => (
-          <div key={a.id} className="card ac">
+        {disponibles.map((actividad) => (
+          <div key={actividad.id} className="card ac">
             <div className="row sp">
-              <Badge t={a.t === "Torneo" ? "brand" : "neutral"}>{a.t}</Badge>
-              {free(a) <= 0 ? (
-                <Badge t="destructive">Cupo lleno</Badge>
+              <Badge tono={actividad.tipo === "Torneo" ? "brand" : "neutral"}>
+                {actividad.tipo}
+              </Badge>
+              {free(actividad) <= 0 ? (
+                <Badge tono="destructive">Cupo lleno</Badge>
               ) : (
-                <Badge t="success">{free(a)} lugares</Badge>
+                <Badge tono="success">{free(actividad)} lugares</Badge>
               )}
             </div>
-            <h3>{a.n}</h3>
+            <h3>{actividad.nombre}</h3>
             <p className="sub">
-              {fmt(a.d)} ·{" "}
+              {formatDate(actividad.fecha)} ·{" "}
               <span className="mono">
-                {a.i}–{a.f}
+                {actividad.horaInicio}–{actividad.horaFin}
               </span>
               <br />
-              {a.l}
+              {actividad.lugar}
             </p>
             <div>
               <div className="bar">
-                <i style={{ width: `${(a.P.length / a.cupo) * 100}%` }} />
+                <i
+                  style={{
+                    width: `${(actividad.participantes.length / actividad.cupoMaximo) * 100}%`,
+                  }}
+                />
               </div>
               <small className="sub">
-                {a.P.length} de {a.cupo} inscritos
+                {actividad.participantes.length} de {actividad.cupoMaximo}{" "}
+                inscritos
               </small>
             </div>
-            <button className="btn d" onClick={() => setRegId(a.id)}>
+            <button
+              className="btn d"
+              onClick={() => setRegistrarId(actividad.id)}
+            >
               Registrarme
             </button>
           </div>
         ))}
       </div>
-      {!L.length && (
+      {!disponibles.length && (
         <div className="card empty">
           No hay actividades programadas con este filtro.
         </div>
       )}
       <Dialog
-        open={!!sel}
-        onClose={close}
+        open={!!seleccionada}
+        onClose={cerrar}
         title="Registrarme en la actividad"
-        sub={sel?.n}
+        sub={seleccionada?.nombre}
         narrow
       >
         <div className="f">
@@ -132,21 +183,32 @@ export default function Ofrecer() {
             id="rh"
             className="in mono"
             placeholder="H-501"
-            value={hab}
-            onChange={(e) => setHab(e.target.value)}
+            value={habitacion}
+            onChange={(evento) => setHabitacion(evento.target.value)}
           />
           <small>
             Demo: H-501 y H-502 son huéspedes registrados; cualquier otro ID se
             rechaza (R01).
           </small>
         </div>
-        {res && (
-          <Alert t={res.t} h={res.h}>
-            {res.x}
+        {respuesta && (
+          <Alert
+            tono={
+              respuesta.resultado === "confirmada" ? "success" : "destructive"
+            }
+            titulo={
+              respuesta.resultado === "confirmada"
+                ? "Registro confirmado"
+                : respuesta.codigo
+            }
+          >
+            {respuesta.resultado === "confirmada"
+              ? `${respuesta.participante.nombre}, te esperamos. Recepción fue notificada.`
+              : respuesta.mensaje}
           </Alert>
         )}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button className="btn o" onClick={close}>
+          <button className="btn o" onClick={cerrar}>
             Cerrar
           </button>
           <button className="btn d" onClick={registrar}>

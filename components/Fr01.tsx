@@ -1,94 +1,124 @@
 "use client";
 import type { ReactNode } from "react";
-import { fmt, folio, HOY, useStore, type Act, type Part } from "@/lib/store";
+import {
+  formatDate,
+  folio,
+  HOY,
+  useStore,
+  type Actividad,
+  type Participante,
+} from "@/lib/store";
 import { Badge, Icon } from "./ui";
+import { EstadoAsistencia } from "@/lib/schemas";
+import { z } from "zod";
 
-const Fld = ({
-  n,
-  l,
+const Campo = ({
+  numero,
+  etiqueta,
   children,
 }: {
-  n: number;
-  l: string;
+  numero: number;
+  etiqueta: string;
   children: ReactNode;
 }) => (
   <div className="fg">
     <span>
-      {l} <em>({n})</em>
+      {etiqueta} <em>({numero})</em>
     </span>
     <b>{children}</b>
   </div>
 );
-const Num = ({ n }: { n: number }) => (
+const Numero = ({ numero }: { numero: number }) => (
   <em style={{ font: "400 11px var(--font-mono)", fontStyle: "normal" }}>
-    ({n})
+    ({numero})
   </em>
 );
 
 /** Formato FR01-01. take=true permite marcar asistencia, equipos y observaciones. */
-export default function Fr01({ a, take }: { a: Act; take: boolean }) {
-  const { upd } = useStore();
-  const lock = !take || a.e === "Finalizada";
-  const p = a.P;
-  const k = p.filter((r) => r.a === true).length;
-  const no = p.filter((r) => r.a === false).length;
-  const setPart = (i: number, f: Partial<Part>) =>
-    upd(a.id, (x) => ({
-      ...x,
-      P: x.P.map((r, j) => (j === i ? { ...r, ...f } : r)),
+export default function Fr01({
+  actividad,
+  take,
+}: {
+  actividad: Actividad;
+  take: boolean;
+}) {
+  const { update: upd, marcarAsistencia } = useStore();
+  const lock = !take || actividad.estado === "Finalizada";
+  const participantes = actividad.participantes;
+  const asistieron = participantes.filter(
+    (participante) => participante.asistencia === true
+  ).length;
+  const noAsistieron = participantes.filter(
+    (participante) => participante.asistencia === false
+  ).length;
+  const marcar = (indice: number, cambios: Partial<Participante>) => {
+    const proximos = participantes.map((participante, posicionLista) =>
+      posicionLista === indice ? { ...participante, ...cambios } : participante
+    );
+    const asistencias = proximos.map((participante) => ({
+      idHabitacion: participante.idHabitacion,
+      asistencia: (participante.asistencia === null
+        ? "Pendiente"
+        : participante.asistencia
+          ? "Asistió"
+          : "No asistió") as z.infer<typeof EstadoAsistencia>,
+      equipo: participante.equipo,
     }));
+    marcarAsistencia(actividad.id, asistencias);
+  };
+
   return (
     <div className="card fr">
       <div className="frh">
         <small>SIERRA MADRE HOTEL RESORT – Actividades Recreativas</small>
         <h2>LISTA DE PARTICIPANTES Y CONTROL DE ASISTENCIA</h2>
-        <Badge t="brand">CÓDIGO: FR01-01</Badge>
+        <Badge tono="brand">CÓDIGO: FR01-01</Badge>
       </div>
       <section>
         <div className="fs">Datos de control</div>
         <div className="fgrid">
-          <Fld n={1} l="No. folio">
+          <Campo numero={1} etiqueta="No. folio">
             <span
               style={{
                 font: "400 13px var(--font-mono)",
                 textTransform: "none",
               }}
             >
-              {folio(a)}
+              {folio(actividad)}
             </span>
-          </Fld>
-          <Fld n={2} l="Fecha">
-            {fmt(HOY)}
-          </Fld>
-          <Fld n={3} l="Responsable">
+          </Campo>
+          <Campo numero={2} etiqueta="Fecha">
+            {formatDate(HOY)}
+          </Campo>
+          <Campo numero={3} etiqueta="Responsable">
             Carlos Montaño
-          </Fld>
-          <Fld n={4} l="Hora">
+          </Campo>
+          <Campo numero={4} etiqueta="Hora">
             09:15:00
-          </Fld>
+          </Campo>
         </div>
       </section>
       <section>
         <div className="fs">Datos de la actividad</div>
         <div className="fgrid">
-          <Fld n={5} l="Nombre de la actividad">
-            {a.n}
-          </Fld>
-          <Fld n={6} l="Fecha de la actividad">
-            {fmt(a.d)}
-          </Fld>
-          <Fld n={7} l="Horario">
-            {a.i}–{a.f}
-          </Fld>
-          <Fld n={8} l="Lugar">
-            {a.l}
-          </Fld>
-          <Fld n={9} l="Monitor responsable">
+          <Campo numero={5} etiqueta="Nombre de la actividad">
+            {actividad.nombre}
+          </Campo>
+          <Campo numero={6} etiqueta="Fecha de la actividad">
+            {formatDate(actividad.fecha)}
+          </Campo>
+          <Campo numero={7} etiqueta="Horario">
+            {actividad.horaInicio}–{actividad.horaFin}
+          </Campo>
+          <Campo numero={8} etiqueta="Lugar">
+            {actividad.lugar}
+          </Campo>
+          <Campo numero={9} etiqueta="Monitor responsable">
             Ernesto Valdez
-          </Fld>
-          <Fld n={10} l="Cupo / grupo">
-            {a.cupo} personas
-          </Fld>
+          </Campo>
+          <Campo numero={10} etiqueta="Cupo / grupo">
+            {actividad.cupoMaximo} personas
+          </Campo>
         </div>
       </section>
       <section>
@@ -101,89 +131,123 @@ export default function Fr01({ a, take }: { a: Act; take: boolean }) {
             <thead>
               <tr>
                 <th>
-                  N.º <Num n={11} />
+                  N.º <Numero numero={11} />
                 </th>
                 <th>
-                  ID de habitación <Num n={12} />
+                  ID de habitación <Numero numero={12} />
                 </th>
                 <th>
-                  Nombre del participante <Num n={13} />
+                  Nombre del participante <Numero numero={13} />
                 </th>
                 <th className="c">
-                  Asistió <Num n={14} />
+                  Asistió <Numero numero={14} />
                 </th>
                 <th className="c">
-                  No asistió <Num n={15} />
+                  No asistió <Numero numero={15} />
                 </th>
                 <th>
-                  N.º de equipo <Num n={16} />
+                  N.º de equipo <Numero numero={16} />
                 </th>
               </tr>
             </thead>
             <tbody>
-              {Array.from({ length: Math.max(14, p.length) }, (_, i) => {
-                const r = p[i];
-                if (!r)
+              {Array.from(
+                { length: Math.max(14, participantes.length) },
+                (_, indiceFila) => {
+                  const participante = participantes[indiceFila];
+                  if (!participante)
+                    return (
+                      <tr key={indiceFila}>
+                        <td className="mono">{indiceFila + 1}</td>
+                        <td />
+                        <td />
+                        <td />
+                        <td />
+                        <td />
+                      </tr>
+                    );
                   return (
-                    <tr key={i}>
-                      <td className="mono">{i + 1}</td>
-                      <td />
-                      <td />
-                      <td />
-                      <td />
-                      <td />
+                    <tr key={participante.idHabitacion}>
+                      <td className="mono">{indiceFila + 1}</td>
+                      <td className="mono">{participante.idHabitacion}</td>
+                      <td>{participante.nombre}</td>
+                      <td className="c">
+                        <button
+                          className={`chk ${participante.asistencia === true ? "on" : ""}`}
+                          disabled={lock}
+                          role="checkbox"
+                          aria-checked={participante.asistencia === true}
+                          aria-label={`Asistió: ${participante.nombre}`}
+                          onClick={() =>
+                            marcar(indiceFila, {
+                              asistencia:
+                                participante.asistencia === true ? null : true,
+                            })
+                          }
+                        >
+                          {participante.asistencia === true && (
+                            <Icon icono="check" size={14} />
+                          )}
+                        </button>
+                      </td>
+                      <td className="c">
+                        <button
+                          className={`chk ${participante.asistencia === false ? "on" : ""}`}
+                          disabled={lock}
+                          role="checkbox"
+                          aria-checked={participante.asistencia === false}
+                          aria-label={`No asistió: ${participante.nombre}`}
+                          onClick={() =>
+                            marcar(indiceFila, {
+                              asistencia:
+                                participante.asistencia === false
+                                  ? null
+                                  : false,
+                            })
+                          }
+                        >
+                          {participante.asistencia === false && (
+                            <Icon icono="check" size={14} />
+                          )}
+                        </button>
+                      </td>
+                      <td className="mono">
+                        {lock ? (
+                          participante.equipo
+                        ) : (
+                          <select
+                            className="in"
+                            style={{ height: 30, width: 76, padding: "0 6px" }}
+                            value={participante.equipo}
+                            aria-label={`Equipo de ${participante.nombre}`}
+                            onChange={(evento) =>
+                              marcar(indiceFila, {
+                                equipo: evento.target.value,
+                              })
+                            }
+                          >
+                            {["N/A", "1", "2", "3", "4"].map((opcion) => (
+                              <option key={opcion}>{opcion}</option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
                     </tr>
                   );
-                const box = (v: boolean) => (
-                  <button
-                    className={`chk ${r.a === v ? "on" : ""}`}
-                    disabled={lock}
-                    role="checkbox"
-                    aria-checked={r.a === v}
-                    aria-label={`${v ? "Asistió" : "No asistió"}: ${r.n}`}
-                    onClick={() => setPart(i, { a: r.a === v ? null : v })}
-                  >
-                    {r.a === v && <Icon n="check" s={14} />}
-                  </button>
-                );
-                return (
-                  <tr key={r.h}>
-                    <td className="mono">{i + 1}</td>
-                    <td className="mono">{r.h}</td>
-                    <td>{r.n}</td>
-                    <td className="c">{box(true)}</td>
-                    <td className="c">{box(false)}</td>
-                    <td className="mono">
-                      {lock ? (
-                        r.eq
-                      ) : (
-                        <select
-                          className="in"
-                          style={{ height: 30, width: 76, padding: "0 6px" }}
-                          value={r.eq}
-                          aria-label={`Equipo de ${r.n}`}
-                          onChange={(e) => setPart(i, { eq: e.target.value })}
-                        >
-                          {["N/A", "1", "2", "3", "4"].map((o) => (
-                            <option key={o}>{o}</option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                }
+              )}
             </tbody>
           </table>
         </div>
         <p className="sub" style={{ fontSize: 13, marginTop: 8 }}>
-          {k} asistieron · {no} no asistieron · {p.length - k - no} pendientes.
-          Solo una opción por participante.
+          {asistieron} asistieron · {noAsistieron} no asistieron ·{" "}
+          {participantes.length - asistieron - noAsistieron} pendientes. Solo
+          una opción por participante.
         </p>
       </section>
       <section>
         <div className="fs">
-          Incidencias / observaciones generales <Num n={17} />
+          Incidencias / observaciones generales <Numero numero={17} />
         </div>
         <textarea
           className="in"
@@ -191,14 +255,19 @@ export default function Fr01({ a, take }: { a: Act; take: boolean }) {
           disabled={lock}
           placeholder="Sin incidencias"
           style={{ height: "auto", padding: "8px 12px", marginTop: 12 }}
-          value={a.obs ?? ""}
-          onChange={(e) => upd(a.id, (x) => ({ ...x, obs: e.target.value }))}
+          value={actividad.observaciones ?? ""}
+          onChange={(evento) =>
+            upd(actividad.id, (actual) => ({
+              ...actual,
+              observaciones: evento.target.value,
+            }))
+          }
         />
       </section>
       <section style={{ textAlign: "center" }}>
         <div className="sig" />
         <div className="fs" style={{ border: 0, marginTop: 6 }}>
-          Firma de coordinador recreativo <Num n={18} />
+          Firma de coordinador recreativo <Numero numero={18} />
         </div>
       </section>
       <div className="frf">

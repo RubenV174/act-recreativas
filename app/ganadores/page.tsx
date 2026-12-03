@@ -9,36 +9,78 @@ import {
   Icon,
   PageHead,
 } from "@/components/ui";
+import { Resultado } from "@/lib/schemas";
 
 /** Vista 5 · Enviar ganadores (SRA-4 Registrar resultados de torneo, SRA-5 Enviar a Administración). */
 export default function Ganadores() {
-  const { A, upd, toast } = useStore();
-  const list = A.filter((a) => a.t === "Torneo" && a.e === "Finalizada");
-  const [a, setId] = useSel(list);
-  const [err, setErr] = useState(false);
-  const [dlg, setDlg] = useState(false);
-  if (!a)
+  const { actividades, update, toast } = useStore();
+  const lista = actividades.filter(
+    (actividad) =>
+      actividad.tipo === "Torneo" && actividad.estado === "Finalizada"
+  );
+  const [actividad, setActividadId] = useSel(lista);
+  const [error, setError] = useState(false);
+  const [dialogo, setDialogo] = useState(false);
+  if (!actividad) {
     return (
       <>
         <PageHead title="Enviar ganadores" sub="SRA-4 y SRA-5" />
         <div className="card empty">No hay torneos finalizados.</div>
       </>
     );
-  const reg = !!a.res;
+  }
+  const tieneResultados = !!actividad.resultados;
 
   function registrar() {
-    const w = a.P.filter((p) => p.a && p.pos).sort((x, y) => x.pos! - y.pos!);
-    if (!w.length) return setErr(true);
-    setErr(false);
-    upd(a.id, (x) => ({
-      ...x,
-      res: w.map((p) => ({ h: p.h, n: p.n, pos: p.pos! })),
+    const ganadores = actividad!.participantes
+      .filter(
+        (participante) =>
+          participante.asistencia === true && participante.posicion
+      )
+      .sort(
+        (primero, segundo) => (primero.posicion ?? 0) - (segundo.posicion ?? 0)
+      );
+    if (!ganadores.length) return setError(true);
+    const parsed = Resultado.safeParse({
+      actividadId: actividad!.id,
+      ganadores: ganadores.map((ganador) => ({
+        idHabitacion: ganador.idHabitacion,
+        posicion: ganador.posicion ?? 0,
+      })),
+    });
+    if (!parsed.success) return setError(true);
+    update(actividad!.id, (actual) => ({
+      ...actual,
+      resultados: parsed.data.ganadores.map((ganador, indice) => ({
+        idHabitacion: ganador.idHabitacion,
+        nombre: ganadores[indice].nombre,
+        posicion: ganador.posicion,
+      })),
+      enviado: parsed.data.enviado,
     }));
     toast("Resultados registrados", "Ya puedes enviarlos a Administración.");
   }
   function enviar() {
-    upd(a.id, (x) => ({ ...x, enviado: true }));
-    setDlg(false);
+    const parsed = Resultado.safeParse({
+      actividadId: actividad!.id,
+      ganadores: (actividad!.resultados ?? []).map((resultado) => ({
+        idHabitacion: resultado.idHabitacion,
+        posicion: resultado.posicion,
+      })),
+      enviado: true,
+    });
+    if (parsed.success) {
+      update(actividad!.id, (actual) => ({
+        ...actual,
+        resultados: (actividad!.resultados ?? []).map((resultado) => ({
+          idHabitacion: resultado.idHabitacion,
+          nombre: resultado.nombre,
+          posicion: resultado.posicion,
+        })),
+        enviado: parsed.data.enviado,
+      }));
+    }
+    setDialogo(false);
     toast("Ganadores enviados", "Administración confirmó la recepción.");
   }
   return (
@@ -47,50 +89,43 @@ export default function Ganadores() {
         title="Enviar ganadores"
         sub="SRA-4 y SRA-5 · Solo torneos finalizados; cada ganador debe haber asistido."
       >
-        {!reg ? (
+        {!tieneResultados ? (
           <button className="btn d" onClick={registrar}>
             Registrar resultados
           </button>
         ) : (
-          !a.enviado && (
-            <button className="btn d" onClick={() => setDlg(true)}>
-              <Icon n="send" />
+          !actividad!.enviado && (
+            <button className="btn d" onClick={() => setDialogo(true)}>
+              <Icon icono="send" />
               Enviar a Administración
             </button>
           )
         )}
       </PageHead>
-      <ActSelect
-        list={list}
-        value={a.id}
-        onChange={(id) => {
-          setId(id);
-          setErr(false);
-        }}
-      />
+      <ActSelect list={lista} value={actividad!.id} onChange={setActividadId} />
       <div className="row">
-        <Badge t="success">1 · Finalizada</Badge>
-        <Badge t={reg ? "success" : "warning"}>
-          2 · Resultados {reg ? "registrados" : "pendientes"}
+        <Badge tono="success">1 · Finalizada</Badge>
+        <Badge tono={tieneResultados ? "success" : "warning"}>
+          2 · Resultados {tieneResultados ? "registrados" : "pendientes"}
         </Badge>
-        <Badge t={a.enviado ? "success" : "neutral"}>
-          3 · {a.enviado ? "Enviado a Administración" : "Sin enviar"}
+        <Badge tono={actividad!.enviado ? "success" : "neutral"}>
+          3 · {actividad!.enviado ? "Enviado a Administración" : "Sin enviar"}
         </Badge>
       </div>
-      {err && (
-        <Alert t="destructive" h="Falta un ganador">
+      {error && (
+        <Alert tono="destructive" titulo="Falta un ganador">
           Selecciona el lugar de al menos un participante.
         </Alert>
       )}
-      {a.enviado && (
-        <Alert t="success" h="Enviado">
+      {actividad!.enviado && (
+        <Alert tono="success" titulo="Enviado">
           Administración recibió las habitaciones ganadoras.
         </Alert>
       )}
       <div className="card">
         <div className="tw">
           <table>
-            {reg ? (
+            {tieneResultados ? (
               <>
                 <thead>
                   <tr>
@@ -101,16 +136,16 @@ export default function Ganadores() {
                   </tr>
                 </thead>
                 <tbody>
-                  {a.res!.map((r) => (
-                    <tr key={r.h}>
-                      <td className="mono">{r.pos}.º</td>
-                      <td className="mono">{r.h}</td>
-                      <td>{r.n}</td>
+                  {actividad!.resultados!.map((resultado) => (
+                    <tr key={resultado.idHabitacion}>
+                      <td className="mono">{resultado.posicion}.º</td>
+                      <td className="mono">{resultado.idHabitacion}</td>
+                      <td>{resultado.nombre}</td>
                       <td>
-                        {a.enviado ? (
-                          <Badge t="success">Enviado</Badge>
+                        {actividad!.enviado ? (
+                          <Badge tono="success">Enviado</Badge>
                         ) : (
-                          <Badge t="warning">Pendiente</Badge>
+                          <Badge tono="warning">Pendiente</Badge>
                         )}
                       </td>
                     </tr>
@@ -127,66 +162,72 @@ export default function Ganadores() {
                   </tr>
                 </thead>
                 <tbody>
-                  {a.P.map(
-                    (r, i) =>
-                      r.a && (
-                        <tr key={r.h}>
-                          <td className="mono">{r.h}</td>
-                          <td>{r.n}</td>
-                          <td>
-                            <select
-                              className="in"
-                              style={{
-                                height: 30,
-                                width: 90,
-                                padding: "0 6px",
-                              }}
-                              aria-label={`Lugar de ${r.n}`}
-                              value={r.pos ?? 0}
-                              onChange={(e) =>
-                                upd(a.id, (x) => ({
-                                  ...x,
-                                  P: x.P.map((p, j) =>
-                                    j === i
-                                      ? { ...p, pos: Number(e.target.value) }
-                                      : p
-                                  ),
-                                }))
-                              }
-                            >
-                              <option value={0}>—</option>
-                              <option value={1}>1</option>
-                              <option value={2}>2</option>
-                              <option value={3}>3</option>
-                            </select>
-                          </td>
-                        </tr>
-                      )
-                  )}
+                  {actividad!.participantes
+                    .map((participante, indice) => ({ participante, indice }))
+                    .filter(
+                      ({ participante }) => participante.asistencia === true
+                    )
+                    .map(({ participante, indice }) => (
+                      <tr key={participante.idHabitacion}>
+                        <td className="mono">{participante.idHabitacion}</td>
+                        <td>{participante.nombre}</td>
+                        <td>
+                          <select
+                            className="in"
+                            style={{
+                              height: 30,
+                              width: 90,
+                              padding: "0 6px",
+                            }}
+                            aria-label={`Lugar de ${participante.nombre}`}
+                            value={participante.posicion ?? 0}
+                            onChange={(evento) =>
+                              update(actividad!.id, (actual) => ({
+                                ...actual,
+                                participantes: actual.participantes.map(
+                                  (otroParticipante, j) =>
+                                    j === indice
+                                      ? {
+                                          ...otroParticipante,
+                                          posicion: Number(evento.target.value),
+                                        }
+                                      : otroParticipante
+                                ),
+                              }))
+                            }
+                          >
+                            <option value={0}>—</option>
+                            <option value={1}>1</option>
+                            <option value={2}>2</option>
+                            <option value={3}>3</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </>
             )}
           </table>
         </div>
-        {!reg && (
+        {!tieneResultados && (
           <div className="foot">
             <span>Registra al menos un ganador.</span>
           </div>
         )}
       </div>
       <Dialog
-        open={dlg}
-        onClose={() => setDlg(false)}
+        open={dialogo}
+        onClose={() => setDialogo(false)}
         title="¿Enviar ganadores a Administración?"
-        sub={`Se enviarán ${a.res?.length ?? 0} habitaciones ganadoras de ${a.id} a Administración. Esta acción no se puede deshacer.`}
+        sub={`Se enviarán ${actividad!.resultados?.length ?? 0} habitaciones ganadoras de ${actividad!.id} a Administración. Esta acción no se puede deshacer.`}
         narrow
       >
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button className="btn o" onClick={() => setDlg(false)}>
+          <button className="btn o" onClick={() => setDialogo(false)}>
             Cancelar
           </button>
           <button className="btn d" onClick={enviar}>
-            <Icon n="send" />
+            <Icon icono="send" />
             Enviar ganadores
           </button>
         </div>

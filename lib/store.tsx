@@ -6,36 +6,42 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { z } from "zod";
+import {
+  ActividadCrear,
+  EstadoAsistencia,
+  TomarAsistencia,
+} from "@/lib/schemas";
 
-export type Part = {
-  h: string;
-  n: string;
-  eq: string;
-  a: boolean | null;
-  pos?: number;
+export type Participante = {
+  idHabitacion: string;
+  nombre: string;
+  equipo: string;
+  asistencia: boolean | null;
+  posicion?: number;
 };
-export type Act = {
+export type Actividad = {
   id: string;
-  n: string;
-  t: "Torneo" | "Recreativa";
-  d: string;
-  i: string;
-  f: string;
-  l: string;
-  cupo: number;
-  e: "Programada" | "Finalizada";
-  rec: string[];
-  gen: boolean;
-  P: Part[];
-  obs?: string;
-  res?: { h: string; n: string; pos: number }[];
+  nombre: string;
+  tipo: "Torneo" | "Recreativa";
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  lugar: string;
+  cupoMaximo: number;
+  recursos: string[];
+  estado: "Programada" | "Finalizada";
+  listaGenerada: boolean;
+  participantes: Participante[];
+  observaciones?: string;
+  resultados?: { idHabitacion: string; nombre: string; posicion: number }[];
   enviado?: boolean;
 };
 
 // Fecha "de hoy" fija para la demo; en producción usa new Date().
 export const HOY = "2026-11-18";
 // Registro de huéspedes (en producción lo consulta SRS-3 al microservicio de Recepción).
-export const REG: Record<string, string> = {
+export const REGISTRO_HUESPEDES: Record<string, string> = {
   "H-204": "Mariana Salcido Ruiz",
   "H-117": "Jorge Valenzuela",
   "H-312": "Ana Beltrán",
@@ -47,7 +53,7 @@ export const REG: Record<string, string> = {
   "H-501": "Camila Ortega",
   "H-502": "Iván Soto",
 };
-export const REC = [
+export const RECURSOS = [
   "Red de voleibol",
   "Balones oficiales",
   "Sistema de sonido",
@@ -59,131 +65,235 @@ export const ESTADO_TONO = {
   Programada: "info",
   Finalizada: "success",
 } as const;
-export const fmt = (d: string) => d.split("-").reverse().join("/");
-export const folio = (a: Act) =>
-  "ACTR-2026-" + String(+a.id.slice(4)).padStart(5, "0");
-export const free = (a: Act) => a.cupo - a.P.length;
+export const formatDate = (fecha: string) =>
+  fecha.split("-").reverse().join("/");
+export const folio = (actividad: Actividad) =>
+  "ACTR-2026-" + String(+actividad.id.slice(4)).padStart(5, "0");
+export const free = (actividad: Actividad) =>
+  actividad.cupoMaximo - actividad.participantes.length;
 
-const mk = (n: number, f?: (j: number) => boolean | null): Part[] =>
-  Object.keys(REG)
-    .slice(0, n)
-    .map((h, j) => ({ h, n: REG[h], eq: "N/A", a: f ? f(j) : null }));
+// Crea participantes tomando los primeros huéspedes del registro; resolver define su asistencia.
+const crearParticipantesDesdeRegistro = (
+  cantidad: number,
+  resolver?: (indice: number) => boolean | null
+): Participante[] =>
+  Object.keys(REGISTRO_HUESPEDES)
+    .slice(0, cantidad)
+    .map((idHabitacion, indice) => ({
+      idHabitacion,
+      nombre: REGISTRO_HUESPEDES[idHabitacion],
+      equipo: "N/A",
+      asistencia: resolver ? resolver(indice) : null,
+    }));
 
-const SEED: Act[] = [
+const SEED: Actividad[] = [
   {
     id: "ACT-014",
-    n: "Torneo de voleibol de playa",
-    t: "Torneo",
-    d: "2026-11-18",
-    i: "17:00",
-    f: "19:00",
-    l: "Cancha de arena",
-    cupo: 12,
-    e: "Programada",
-    rec: ["Red de voleibol", "Balones oficiales", "Premios (vales)"],
-    gen: false,
-    P: mk(8),
+    nombre: "Torneo de voleibol de playa",
+    tipo: "Torneo",
+    fecha: "2026-11-18",
+    horaInicio: "17:00",
+    horaFin: "19:00",
+    lugar: "Cancha de arena",
+    cupoMaximo: 12,
+    recursos: ["Red de voleibol", "Balones oficiales", "Premios (vales)"],
+    estado: "Programada",
+    listaGenerada: false,
+    participantes: crearParticipantesDesdeRegistro(8),
   },
   {
     id: "ACT-015",
-    n: "Clase de yoga al amanecer",
-    t: "Recreativa",
-    d: "2026-11-19",
-    i: "07:00",
-    f: "08:00",
-    l: "Terraza norte",
-    cupo: 20,
-    e: "Programada",
-    rec: ["Mesa de registro"],
-    gen: false,
-    P: mk(5),
+    nombre: "Clase de yoga al amanecer",
+    tipo: "Recreativa",
+    fecha: "2026-11-19",
+    horaInicio: "07:00",
+    horaFin: "08:00",
+    lugar: "Terraza norte",
+    cupoMaximo: 20,
+    recursos: ["Mesa de registro"],
+    estado: "Programada",
+    listaGenerada: false,
+    participantes: crearParticipantesDesdeRegistro(5),
   },
   {
     id: "ACT-016",
-    n: "Taller de cerámica",
-    t: "Recreativa",
-    d: "2026-11-20",
-    i: "16:00",
-    f: "18:00",
-    l: "Sala de arte",
-    cupo: 8,
-    e: "Programada",
-    rec: [],
-    gen: false,
-    P: mk(8),
+    nombre: "Taller de cerámica",
+    tipo: "Recreativa",
+    fecha: "2026-11-20",
+    horaInicio: "16:00",
+    horaFin: "18:00",
+    lugar: "Sala de arte",
+    cupoMaximo: 8,
+    recursos: [],
+    estado: "Programada",
+    listaGenerada: false,
+    participantes: crearParticipantesDesdeRegistro(8),
   },
   {
     id: "ACT-013",
-    n: "Noche de trivia",
-    t: "Torneo",
-    d: "2026-11-17",
-    i: "21:00",
-    f: "23:00",
-    l: "Salón Sierra",
-    cupo: 40,
-    e: "Finalizada",
-    rec: ["Sistema de sonido"],
-    gen: true,
-    P: mk(7, (j) => j !== 3).map((p, j) => ({ ...p, eq: String((j % 3) + 1) })),
+    nombre: "Noche de trivia",
+    tipo: "Torneo",
+    fecha: "2026-11-17",
+    horaInicio: "21:00",
+    horaFin: "23:00",
+    lugar: "Salón Sierra",
+    cupoMaximo: 40,
+    recursos: ["Sistema de sonido"],
+    estado: "Finalizada",
+    listaGenerada: true,
+    participantes: crearParticipantesDesdeRegistro(
+      7,
+      (indice) => indice !== 3
+    ).map((participante, indice) => ({
+      ...participante,
+      equipo: String((indice % 3) + 1),
+    })),
   },
   {
     id: "ACT-012",
-    n: "Búsqueda del tesoro",
-    t: "Torneo",
-    d: "2026-11-07",
-    i: "11:00",
-    f: "13:00",
-    l: "Jardines",
-    cupo: 30,
-    e: "Finalizada",
-    rec: ["Premios (vales)"],
-    gen: true,
-    P: mk(6, () => true),
-    res: [
-      { h: "H-204", n: REG["H-204"], pos: 1 },
-      { h: "H-117", n: REG["H-117"], pos: 2 },
+    nombre: "Búsqueda del tesoro",
+    tipo: "Torneo",
+    fecha: "2026-11-07",
+    horaInicio: "11:00",
+    horaFin: "13:00",
+    lugar: "Jardines",
+    cupoMaximo: 30,
+    recursos: ["Premios (vales)"],
+    estado: "Finalizada",
+    listaGenerada: true,
+    participantes: crearParticipantesDesdeRegistro(6, () => true),
+    resultados: [
+      {
+        idHabitacion: "H-204",
+        nombre: REGISTRO_HUESPEDES["H-204"],
+        posicion: 1,
+      },
+      {
+        idHabitacion: "H-117",
+        nombre: REGISTRO_HUESPEDES["H-117"],
+        posicion: 2,
+      },
     ],
     enviado: true,
   },
 ];
 
 type Ctx = {
-  A: Act[];
-  msg: { t: string; d: string } | null;
-  upd: (id: string, f: (a: Act) => Act) => void;
-  add: (a: Omit<Act, "id">) => string;
-  toast: (t: string, d: string) => void;
+  actividades: Actividad[];
+  msg: { titulo: string; detalle: string } | null;
+  update: (id: string, actualizar: (actividad: Actividad) => Actividad) => void;
+  add: (datos: ActividadCrear) => string;
+  marcarAsistencia: (
+    actividadId: string,
+    asistencias: {
+      idHabitacion: string;
+      asistencia: z.infer<typeof EstadoAsistencia>;
+      equipo: string;
+    }[]
+  ) => boolean;
+  toast: (titulo: string, detalle: string) => void;
 };
 const C = createContext<Ctx>(null as unknown as Ctx);
 export const useStore = () => useContext(C);
 
 /** Devuelve la actividad seleccionada de una lista (o la primera) y su setter. */
-export function useSel(list: Act[]) {
+export function useSel(list: Actividad[]) {
   const [id, setId] = useState("");
-  return [list.find((x) => x.id === id) ?? list[0], setId] as const;
+  return [
+    list.find((actividadActual) => actividadActual.id === id) ?? list[0],
+    setId,
+  ] as const;
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [A, setA] = useState<Act[]>(SEED);
+  const [actividades, setActividades] = useState<Actividad[]>(SEED);
   const [msg, setMsg] = useState<Ctx["msg"]>(null);
-  const upd = useCallback(
-    (id: string, f: (a: Act) => Act) =>
-      setA((l) => l.map((a) => (a.id === id ? f(a) : a))),
+  const update = useCallback(
+    (id: string, actualizar: (actividad: Actividad) => Actividad) =>
+      setActividades((lista) =>
+        lista.map((actividad) =>
+          actividad.id === id ? actualizar(actividad) : actividad
+        )
+      ),
     []
   );
   const add = useCallback(
-    (a: Omit<Act, "id">) => {
-      const id = "ACT-0" + (Math.max(...A.map((x) => +x.id.slice(4))) + 1);
-      setA((l) => [...l, { ...a, id }]);
+    (datos: ActividadCrear) => {
+      const v = ActividadCrear.parse(datos);
+      const id =
+        "ACT-0" +
+        (Math.max(
+          ...actividades.map((actividadActual) => +actividadActual.id.slice(4))
+        ) +
+          1);
+      const act: Actividad = {
+        id,
+        nombre: v.nombre,
+        tipo: v.tipo,
+        fecha: v.fecha,
+        horaInicio: v.horaInicio,
+        horaFin: v.horaFin,
+        lugar: v.lugar ?? "",
+        cupoMaximo: v.cupoMaximo,
+        estado: "Programada",
+        recursos: v.recursos,
+        listaGenerada: false,
+        participantes: [],
+      };
+      setActividades((lista) => [...lista, act]);
       return id;
     },
-    [A]
+    [actividades]
   );
-  const toast = useCallback((t: string, d: string) => {
-    setMsg({ t, d });
+  const marcarAsistencia = useCallback(
+    (
+      actividadId: string,
+      asistencias: {
+        idHabitacion: string;
+        asistencia: z.infer<typeof EstadoAsistencia>;
+        equipo: string;
+      }[]
+    ) => {
+      const parsed = TomarAsistencia.safeParse({ actividadId, asistencias });
+      if (!parsed.success) return false;
+      setActividades((lista) =>
+        lista.map((actividadActual) => {
+          if (actividadActual.id !== actividadId) return actividadActual;
+          const mapa = new Map(
+            asistencias.map(
+              (asistencia) => [asistencia.idHabitacion, asistencia] as const
+            )
+          );
+          return {
+            ...actividadActual,
+            participantes: actividadActual.participantes.map((participante) => {
+              const asistencia = mapa.get(participante.idHabitacion);
+              if (!asistencia) return participante;
+              return {
+                ...participante,
+                asistencia:
+                  asistencia.asistencia === "Pendiente"
+                    ? null
+                    : asistencia.asistencia === "Asistió",
+                equipo: asistencia.equipo,
+              };
+            }),
+          };
+        })
+      );
+      return true;
+    },
+    []
+  );
+  const toast = useCallback((titulo: string, detalle: string) => {
+    setMsg({ titulo, detalle });
     setTimeout(() => setMsg(null), 5000);
   }, []);
   return (
-    <C.Provider value={{ A, msg, upd, add, toast }}>{children}</C.Provider>
+    <C.Provider
+      value={{ actividades, msg, update, add, marcarAsistencia, toast }}
+    >
+      {children}
+    </C.Provider>
   );
 }

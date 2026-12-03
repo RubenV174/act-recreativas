@@ -7,3 +7,77 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Actividades recreativas — Guía para agentes
+
+Aplicación web (demo funcional) para gestionar las actividades recreativas del **Hotel Sierra Madre**. Cubre el flujo completo: planificar actividades, ofrecerlas a los huéspedes, preparar la lista en formato **FR01-01**, tomar asistencia/formar equipos y registrar y enviar ganadores. Toda la interfaz está en **español**.
+
+## Stack
+
+- Next.js **16.4.6** (App Router) + React **19.3** + TypeScript en modo `strict`
+- Zod **4** para contratos y validación
+- Tailwind CSS 4 instalado con `@tailwindcss/turbopack`; la UI usa CSS propio y tokens definidos en `app/globals.css`
+- pnpm **12.25.1** (`packageManager`): usa pnpm, no npm ni yarn
+- ESLint 9 (`eslint-config-next`) y Prettier 3
+
+## Comandos
+
+```bash
+pnpm dev        # servidor de desarrollo
+pnpm build      # build de producción
+pnpm start      # servir el build
+pnpm lint       # ESLint
+pnpm typecheck  # tsc --noEmit
+pnpm format     # Prettier sobre todo el repo
+```
+
+Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm lint`.
+
+## Estructura
+
+- `app/layout.tsx` — layout raíz: fuentes Geist, `StoreProvider` y `Shell`.
+- `app/page.tsx` — redirige a `/planificacion`.
+- `app/planificacion/page.tsx` — SCA-1/SCA-2: crear, filtrar y listar actividades.
+- `app/ofrecer/page.tsx` — SRS-2 a SRS-6: ofrecer actividades y registrar huéspedes.
+- `app/lista/page.tsx` — SRA-1: generar la lista de participantes (FR01-01).
+- `app/tomar/page.tsx` — SRA-2: tomar asistencia y formar equipos.
+- `app/ganadores/page.tsx` — SRA-4/SRA-5: registrar resultados y enviarlos a Administración.
+- `components/Shell.tsx` — navegación lateral, encabezado, tema claro/oscuro y toast global.
+- `components/Fr01.tsx` — formato FR01-01, en modo consulta o captura (`take`).
+- `components/ui.tsx` — primitivas compartidas: `Icon`, `Badge`, `Alert`, `PageHead`, `Dialog`, `ActSelect`.
+- `lib/store.tsx` — estado global en memoria (React Context) y datos de demo.
+- `lib/schemas.ts` — esquemas Zod y tipos inferidos; **fuente de verdad** de los contratos.
+
+El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
+
+## Modelo de dominio
+
+- `Actividad`: `id` (`ACT-###`), `nombre`, `tipo` (`Torneo` | `Recreativa`), `fecha` (`AAAA-MM-DD`), `horaInicio`/`horaFin` (`HH:MM`), `lugar`, `cupoMaximo`, `recursos`, `estado` (`Programada` | `Finalizada`), `listaGenerada`, `participantes`, `observaciones`, `resultados`, `enviado`.
+- `Participante`: `idHabitacion` (`H-###`), `nombre`, `equipo` (`N/A` | `1`–`4`), `asistencia`, `posicion`.
+- En Zod la asistencia usa `Pendiente` | `Asistió` | `No asistió`; el store la guarda como `boolean | null`. Convierte con `asistenciaDesdeBool` / `asistenciaABool`.
+- Los códigos de requisito (`SCA-*`, `SRS-*`, `SRA-*`, `FR01-01`, `R01`, `R02`, `YA_REGISTRADO`) vienen de la especificación del sistema: consérvalos en nombres, comentarios, textos y mensajes.
+
+## Convenciones
+
+- Escribe UI, mensajes de error, comentarios y nombres de dominio en **español**; no traduzcas términos del negocio ni cambies los códigos de requisito.
+- Los contratos viven en `lib/schemas.ts`. Valida con Zod antes de mutar el estado y exporta los tipos inferidos; no dupliques tipos a mano.
+- Páginas y componentes interactivos llevan `"use client"`. No hay backend ni API routes: el estado vive en `lib/store.tsx` y se pierde al recargar.
+- Mutar el estado solo a través de las acciones de `useStore`: `add`, `update`, `marcarAsistencia`, `toast`.
+- Prettier: comillas dobles, punto y coma, 2 espacios, ancho 80 y `trailingComma: "es5"`. No reformatees archivos ajenos al cambio.
+- Sigue el estilo existente: componentes en PascalCase, helpers en camelCase, CSS con clases cortas y tokens de `globals.css`.
+- No agregues dependencias sin necesidad; el proyecto es deliberadamente pequeño.
+- `next dev` reescribe el bloque `nextjs-agent-rules` de este archivo. No lo borres: si lo eliminas, reaparecerá como cambio sin commitear.
+
+## Limitaciones conocidas (demo)
+
+- `HOY = "2026-11-18"` y `REGISTRO_HUESPEDES` están fijos en `lib/store.tsx`; en producción vendrían de la fecha real y del microservicio de Recepción.
+- Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.
+- No hay tests configurados: verifica con `pnpm typecheck`, `pnpm lint` y una prueba manual del recorrido en el navegador.
+- `next.config.ts` habilita `cacheComponents` y `partialPrefetching` (Next 16). Consulta `node_modules/next/dist/docs/` antes de cambiar APIs o convenciones de Next.
+
+## Al cambiar funcionalidad
+
+1. Revisa el esquema y los códigos de requisito relacionados en `lib/schemas.ts`.
+2. Mantén coherente el flujo entre páginas: `/planificacion` → `/ofrecer` → `/lista` → `/tomar` → `/ganadores`.
+3. Actualiza el estado solo mediante las acciones de `useStore` y valida la entrada con Zod.
+4. Verifica tipos, lint y el recorrido completo en el navegador antes de cerrar el cambio.

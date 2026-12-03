@@ -1,11 +1,18 @@
 "use client";
 import { useState } from "react";
-import { ESTADO_TONO, REC, fmt, useStore, type Act } from "@/lib/store";
+import {
+  ESTADO_TONO,
+  RECURSOS,
+  formatDate,
+  useStore,
+  type Actividad,
+} from "@/lib/store";
+import { ActividadCrear } from "@/lib/schemas";
 import { Alert, Badge, Dialog, Icon, PageHead } from "@/components/ui";
 
 /** Vista 1 · Planificación de actividades (SCA-1 Crear/Programar, SCA-2 Mostrar). */
 export default function Planificacion() {
-  const { A } = useStore();
+  const { actividades } = useStore();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -14,7 +21,7 @@ export default function Planificacion() {
         sub="SCA-1 y SCA-2 · Solo el coordinador recreativo programa actividades."
       >
         <button className="btn d" onClick={() => setOpen(true)}>
-          <Icon n="plus" />
+          <Icon icono="plus" />
           Crear actividad
         </button>
       </PageHead>
@@ -35,26 +42,34 @@ export default function Planificacion() {
               </tr>
             </thead>
             <tbody>
-              {A.map((a) => (
-                <tr key={a.id}>
-                  <td className="mono">{a.id}</td>
-                  <td style={{ fontWeight: 500 }}>{a.n}</td>
+              {actividades.map((actividad) => (
+                <tr key={actividad.id}>
+                  <td className="mono">{actividad.id}</td>
+                  <td style={{ fontWeight: 500 }}>{actividad.nombre}</td>
                   <td>
-                    <Badge t={a.t === "Torneo" ? "brand" : "neutral"}>
-                      {a.t}
+                    <Badge
+                      tono={actividad.tipo === "Torneo" ? "brand" : "neutral"}
+                    >
+                      {actividad.tipo}
                     </Badge>
                   </td>
-                  <td>{fmt(a.d)}</td>
+                  <td>{formatDate(actividad.fecha)}</td>
                   <td className="mono">
-                    {a.i}–{a.f}
+                    {actividad.horaInicio}–{actividad.horaFin}
                   </td>
-                  <td>{a.l}</td>
-                  <td>{a.rec.length ? `${a.rec.length} asignados` : "—"}</td>
+                  <td>{actividad.lugar}</td>
+                  <td>
+                    {actividad.recursos.length
+                      ? `${actividad.recursos.length} asignados`
+                      : "—"}
+                  </td>
                   <td className="r mono">
-                    {a.P.length}/{a.cupo}
+                    {actividad.participantes.length}/{actividad.cupoMaximo}
                   </td>
                   <td>
-                    <Badge t={ESTADO_TONO[a.e]}>{a.e}</Badge>
+                    <Badge tono={ESTADO_TONO[actividad.estado]}>
+                      {actividad.estado}
+                    </Badge>
                   </td>
                 </tr>
               ))}
@@ -62,7 +77,7 @@ export default function Planificacion() {
           </table>
         </div>
         <div className="foot">
-          <span>{A.length} actividades</span>
+          <span>{actividades.length} actividades</span>
           <span>Estados permitidos: Programada y Finalizada</span>
         </div>
       </div>
@@ -72,60 +87,53 @@ export default function Planificacion() {
 }
 
 function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { A, add, toast } = useStore();
-  const [f, setF] = useState({
-    n: "",
-    t: "Torneo" as Act["t"],
-    cupo: "20",
-    d: "2026-11-21",
-    i: "17:00",
-    f: "19:00",
-    l: "Alberca principal",
+  const { actividades, add, toast } = useStore();
+  const [formulario, setFormulario] = useState({
+    nombre: "",
+    tipo: "Torneo" as Actividad["tipo"],
+    cupoMaximo: "20",
+    fecha: "2026-11-21",
+    horaInicio: "17:00",
+    horaFin: "19:00",
+    lugar: "Alberca principal",
   });
-  const [rec, setRec] = useState<string[]>([]);
-  const [err, setErr] = useState("");
+  const [recursos, setRecursos] = useState<string[]>([]);
+  const [error, setError] = useState("");
   const set =
-    (k: keyof typeof f) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      setF({ ...f, [k]: e.target.value });
+    (campo: keyof typeof formulario) =>
+    (evento: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setFormulario({ ...formulario, [campo]: evento.target.value });
 
   function save() {
-    const n = f.n.trim(),
-      cupo = Number(f.cupo);
-    let m = "";
-    if (!n || !f.d || !f.i || !f.f || f.cupo === "")
-      m =
-        "Faltan datos obligatorios: nombre, fecha, horario, cupo máximo y tipo.";
-    else if (cupo <= 0) m = "El cupo máximo debe ser mayor que cero.";
-    else if (f.f <= f.i)
-      m = "La hora de término debe ser posterior a la de inicio.";
-    else if (
-      A.some(
-        (x) =>
-          x.n.toLowerCase() === n.toLowerCase() &&
-          x.d === f.d &&
-          x.i === f.i &&
-          x.f === f.f
-      )
-    )
-      m = "Ya existe una actividad con el mismo nombre, fecha y horario.";
-    if (m) return setErr(m);
-    const id = add({
-      n,
-      t: f.t,
-      d: f.d,
-      i: f.i,
-      f: f.f,
-      l: f.l,
-      cupo,
-      e: "Programada",
-      rec,
-      gen: false,
-      P: [],
+    const parsed = ActividadCrear.safeParse({
+      nombre: formulario.nombre.trim(),
+      tipo: formulario.tipo,
+      fecha: formulario.fecha,
+      horaInicio: formulario.horaInicio,
+      horaFin: formulario.horaFin,
+      lugar: formulario.lugar,
+      cupoMaximo: Number(formulario.cupoMaximo),
+      recursos,
     });
-    setErr("");
-    setF({ ...f, n: "" });
-    setRec([]);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+      return;
+    }
+    const duplicada = actividades.some(
+      (actividad) =>
+        actividad.nombre.toLowerCase() === parsed.data.nombre.toLowerCase() &&
+        actividad.fecha === parsed.data.fecha &&
+        actividad.horaInicio === parsed.data.horaInicio &&
+        actividad.horaFin === parsed.data.horaFin
+    );
+    if (duplicada)
+      return setError(
+        "Ya existe una actividad con el mismo nombre, fecha y horario."
+      );
+    const id = add(parsed.data);
+    setError("");
+    setFormulario({ ...formulario, nombre: "" });
+    setRecursos([]);
     onClose();
     toast("Actividad creada", `${id} quedó Programada.`);
   }
@@ -136,9 +144,9 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
       title="Crear actividad"
       sub="Queda en estado Programada y se ofrece a los huéspedes."
     >
-      {err && (
-        <Alert t="destructive" h="Alta rechazada">
-          {err}
+      {error && (
+        <Alert tono="destructive" titulo="Alta rechazada">
+          {error}
         </Alert>
       )}
       <div className="f">
@@ -147,14 +155,19 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
           id="fn"
           className="in"
           placeholder="Torneo de voleibol de playa"
-          value={f.n}
-          onChange={set("n")}
+          value={formulario.nombre}
+          onChange={set("nombre")}
         />
       </div>
       <div className="two">
         <div className="f">
           <label htmlFor="ft">Tipo</label>
-          <select id="ft" className="in" value={f.t} onChange={set("t")}>
+          <select
+            id="ft"
+            className="in"
+            value={formulario.tipo}
+            onChange={set("tipo")}
+          >
             <option>Torneo</option>
             <option>Recreativa</option>
           </select>
@@ -166,8 +179,8 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
             className="in mono"
             type="number"
             min={1}
-            value={f.cupo}
-            onChange={set("cupo")}
+            value={formulario.cupoMaximo}
+            onChange={set("cupoMaximo")}
           />
         </div>
       </div>
@@ -178,13 +191,18 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
             id="fd"
             className="in"
             type="date"
-            value={f.d}
-            onChange={set("d")}
+            value={formulario.fecha}
+            onChange={set("fecha")}
           />
         </div>
         <div className="f">
           <label htmlFor="fl">Lugar</label>
-          <input id="fl" className="in" value={f.l} onChange={set("l")} />
+          <input
+            id="fl"
+            className="in"
+            value={formulario.lugar}
+            onChange={set("lugar")}
+          />
         </div>
       </div>
       <div className="two">
@@ -194,8 +212,8 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
             id="fi"
             className="in"
             type="time"
-            value={f.i}
-            onChange={set("i")}
+            value={formulario.horaInicio}
+            onChange={set("horaInicio")}
           />
         </div>
         <div className="f">
@@ -204,26 +222,28 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
             id="ff"
             className="in"
             type="time"
-            value={f.f}
-            onChange={set("f")}
+            value={formulario.horaFin}
+            onChange={set("horaFin")}
           />
         </div>
       </div>
       <div className="f">
         <label>Recursos</label>
         <div className="rg">
-          {REC.map((r) => (
-            <label key={r} className="ck">
+          {RECURSOS.map((recurso) => (
+            <label key={recurso} className="ck">
               <input
                 type="checkbox"
-                checked={rec.includes(r)}
+                checked={recursos.includes(recurso)}
                 onChange={() =>
-                  setRec(
-                    rec.includes(r) ? rec.filter((x) => x !== r) : [...rec, r]
+                  setRecursos(
+                    recursos.includes(recurso)
+                      ? recursos.filter((elemento) => elemento !== recurso)
+                      : [...recursos, recurso]
                   )
                 }
               />
-              {r}
+              {recurso}
             </label>
           ))}
         </div>
