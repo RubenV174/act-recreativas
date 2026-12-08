@@ -12,6 +12,7 @@ export type ResultadoAdministracion = {
 };
 
 const TIMEOUT_MS = 8_000;
+const RUTA_API_ADMINISTRACION = "/api/cuentas/abonos";
 
 const acuseSimulado = (
   premio: PremioAdministracion,
@@ -32,7 +33,8 @@ const acuseSimulado = (
  * Envía el premio del primer lugar a la API de Administración.
  *
  * - `ADMINISTRACION_MODO=simulado` (o sin URL) genera el acuse localmente.
- * - En modo real se exige `ADMINISTRACION_API_URL` y se valida el acuse.
+ * - En modo real envía el premio a Administración con autenticación Basic.
+ *   Acepta `ADMIN_API_*` y los nombres anteriores `ADMINISTRACION_API_*`.
  * - Cualquier falla se convierte en ApiError para que el route handler la
  *   traduzca a 502/503 y el envío quede registrado como error.
  */
@@ -41,17 +43,41 @@ export async function enviarPremioExterno(
   nombreActividad: string
 ): Promise<ResultadoAdministracion> {
   const modo = process.env.ADMINISTRACION_MODO ?? "simulado";
-  const url = process.env.ADMINISTRACION_API_URL;
+  const urlBase =
+    process.env.ADMIN_API_URL ?? process.env.ADMINISTRACION_API_URL;
+  const usuario =
+    process.env.ADMIN_API_USER ?? process.env.ADMINISTRACION_API_USER;
+  const contrasena =
+    process.env.ADMIN_API_PASS ?? process.env.ADMINISTRACION_API_PASS;
 
-  if (modo === "simulado" || !url) {
+  if (modo === "simulado" || !urlBase) {
     if (modo !== "simulado") {
       throw new ApiError(
         503,
-        "Falta configurar ADMINISTRACION_API_URL para el modo real.",
+        "Falta configurar ADMIN_API_URL para el modo real.",
         "ADMINISTRACION_NO_CONFIGURADA"
       );
     }
     return { acuse: acuseSimulado(premio, nombreActividad), status: 201 };
+  }
+
+  if (!usuario || !contrasena) {
+    throw new ApiError(
+      503,
+      "Faltan configurar ADMIN_API_USER y ADMIN_API_PASS para el modo real.",
+      "ADMINISTRACION_NO_CONFIGURADA"
+    );
+  }
+
+  let url: URL;
+  try {
+    url = new URL(RUTA_API_ADMINISTRACION, urlBase);
+  } catch {
+    throw new ApiError(
+      503,
+      "ADMIN_API_URL debe ser una URL base válida.",
+      "ADMINISTRACION_NO_CONFIGURADA"
+    );
   }
 
   let respuesta: Response;
@@ -60,9 +86,7 @@ export async function enviarPremioExterno(
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(process.env.ADMINISTRACION_API_KEY
-          ? { authorization: `Bearer ${process.env.ADMINISTRACION_API_KEY}` }
-          : {}),
+        authorization: `Basic ${Buffer.from(`${usuario}:${contrasena}`).toString("base64")}`,
       },
       body: JSON.stringify(premio),
       signal: AbortSignal.timeout(TIMEOUT_MS),
