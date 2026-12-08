@@ -20,13 +20,6 @@ export const EstadoActividad = z.enum(["Programada", "Finalizada"]); // SCA-1, r
 export const EstadoAsistencia = z.enum(["Pendiente", "Asistió", "No asistió"]); // SRA-2, regla 2
 export const CodigoRechazo = z.enum(["R01", "R02", "YA_REGISTRADO"]); // R01 y R02 vienen de SRV-01; YA_REGISTRADO es la regla 1 de SRS-5
 
-/* ───────── Recurso ───────── */
-export const Recurso = z.object({
-  id: z.string().regex(/^RC-\d{3}$/),
-  nombre: z.string().min(1),
-  disponible: z.number().int().min(0),
-});
-
 /* ───────── SCA-1 · Crear/Programar actividad ───────── */
 export const ActividadCrear = z
   .object({
@@ -40,7 +33,6 @@ export const ActividadCrear = z
       .number()
       .int()
       .positive("El cupo máximo debe ser mayor que cero"),
-    recursos: z.array(z.string()).default([]), // nombres o ids de Recurso
   })
   .refine((datos) => datos.horaFin > datos.horaInicio, {
     path: ["horaFin"],
@@ -56,7 +48,6 @@ export const Actividad = z.object({
   horaFin: hora,
   lugar: z.string().optional(),
   cupoMaximo: z.number().int().positive(),
-  recursos: z.array(z.string()),
   estado: EstadoActividad,
   listaGenerada: z.boolean(), // true tras SRA-1
   observaciones: z.string().optional(), // campo (17) del FR01-01
@@ -153,7 +144,6 @@ export const AcuseAdministracion = z.object({
 });
 
 /* ───────── Tipos TypeScript ───────── */
-export type Recurso = z.infer<typeof Recurso>;
 export type ActividadCrear = z.infer<typeof ActividadCrear>;
 export type Actividad = z.infer<typeof Actividad>;
 export type ActividadDisponible = z.infer<typeof ActividadDisponible>;

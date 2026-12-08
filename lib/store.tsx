@@ -29,7 +29,6 @@ export type Actividad = {
   horaFin: string;
   lugar: string;
   cupoMaximo: number;
-  recursos: string[];
   estado: "Programada" | "Finalizada";
   listaGenerada: boolean;
   participantes: Participante[];
@@ -42,25 +41,17 @@ export type Actividad = {
 export const HOY = "2026-11-18";
 // Registro de huéspedes (en producción lo consulta SRS-3 al microservicio de Recepción).
 export const REGISTRO_HUESPEDES: Record<string, string> = {
-  "H-204": "Mariana Salcido Ruiz",
-  "H-117": "Jorge Valenzuela",
-  "H-312": "Ana Beltrán",
-  "H-209": "Luis Encinas",
-  "H-405": "Paola Duarte",
-  "H-118": "Rodrigo Félix",
-  "H-221": "Sofía Acuña",
-  "H-330": "Diego Montoya",
-  "H-501": "Camila Ortega",
-  "H-502": "Iván Soto",
+  "HAB-204": "Mariana Salcido Ruiz",
+  "HAB-117": "Jorge Valenzuela",
+  "HAB-312": "Ana Beltrán",
+  "HAB-209": "Luis Encinas",
+  "HAB-405": "Paola Duarte",
+  "HAB-118": "Rodrigo Félix",
+  "HAB-221": "Sofía Acuña",
+  "HAB-330": "Diego Montoya",
+  "HAB-501": "Camila Ortega",
+  "HAB-502": "Iván Soto",
 };
-export const RECURSOS = [
-  "Red de voleibol",
-  "Balones oficiales",
-  "Sistema de sonido",
-  "Mesa de registro",
-  "Premios (vales)",
-  "Proyector",
-];
 export const ESTADO_TONO = {
   Programada: "info",
   Finalizada: "success",
@@ -96,7 +87,6 @@ const SEED: Actividad[] = [
     horaFin: "19:00",
     lugar: "Cancha de arena",
     cupoMaximo: 12,
-    recursos: ["Red de voleibol", "Balones oficiales", "Premios (vales)"],
     estado: "Programada",
     listaGenerada: false,
     participantes: crearParticipantesDesdeRegistro(8),
@@ -110,7 +100,6 @@ const SEED: Actividad[] = [
     horaFin: "08:00",
     lugar: "Terraza norte",
     cupoMaximo: 20,
-    recursos: ["Mesa de registro"],
     estado: "Programada",
     listaGenerada: false,
     participantes: crearParticipantesDesdeRegistro(5),
@@ -124,7 +113,6 @@ const SEED: Actividad[] = [
     horaFin: "18:00",
     lugar: "Sala de arte",
     cupoMaximo: 8,
-    recursos: [],
     estado: "Programada",
     listaGenerada: false,
     participantes: crearParticipantesDesdeRegistro(8),
@@ -138,7 +126,6 @@ const SEED: Actividad[] = [
     horaFin: "23:00",
     lugar: "Salón Sierra",
     cupoMaximo: 40,
-    recursos: ["Sistema de sonido"],
     estado: "Finalizada",
     listaGenerada: true,
     participantes: crearParticipantesDesdeRegistro(
@@ -158,19 +145,18 @@ const SEED: Actividad[] = [
     horaFin: "13:00",
     lugar: "Jardines",
     cupoMaximo: 30,
-    recursos: ["Premios (vales)"],
     estado: "Finalizada",
     listaGenerada: true,
     participantes: crearParticipantesDesdeRegistro(6, () => true),
     resultados: [
       {
-        idHabitacion: "H-204",
-        nombre: REGISTRO_HUESPEDES["H-204"],
+        idHabitacion: "HAB-204",
+        nombre: REGISTRO_HUESPEDES["HAB-204"],
         posicion: 1,
       },
       {
-        idHabitacion: "H-117",
-        nombre: REGISTRO_HUESPEDES["H-117"],
+        idHabitacion: "HAB-117",
+        nombre: REGISTRO_HUESPEDES["HAB-117"],
         posicion: 2,
       },
     ],
@@ -236,7 +222,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         lugar: v.lugar ?? "",
         cupoMaximo: v.cupoMaximo,
         estado: "Programada",
-        recursos: v.recursos,
         listaGenerada: false,
         participantes: [],
       };

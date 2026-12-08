@@ -766,11 +766,6 @@ tr.click {
   height: 16px;
   accent-color: var(--primary);
 }
-.rg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
 .chk:disabled {
   cursor: default;
 }

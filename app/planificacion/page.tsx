@@ -1,12 +1,6 @@
 "use client";
 import { useState } from "react";
-import {
-  ESTADO_TONO,
-  RECURSOS,
-  formatDate,
-  useStore,
-  type Actividad,
-} from "@/lib/store";
+import { ESTADO_TONO, formatDate, useStore, type Actividad } from "@/lib/store";
 import { ActividadCrear } from "@/lib/schemas";
 import { Alert, Badge, Dialog, Icon, PageHead } from "@/components/ui";
 
@@ -36,7 +30,6 @@ export default function Planificacion() {
                 <th>Fecha</th>
                 <th>Horario</th>
                 <th>Lugar</th>
-                <th>Recursos</th>
                 <th className="r">Inscritos</th>
                 <th>Estado</th>
               </tr>
@@ -58,11 +51,6 @@ export default function Planificacion() {
                     {actividad.horaInicio}–{actividad.horaFin}
                   </td>
                   <td>{actividad.lugar}</td>
-                  <td>
-                    {actividad.recursos.length
-                      ? `${actividad.recursos.length} asignados`
-                      : "—"}
-                  </td>
                   <td className="r mono">
                     {actividad.participantes.length}/{actividad.cupoMaximo}
                   </td>
@@ -97,7 +85,6 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
     horaFin: "19:00",
     lugar: "Alberca principal",
   });
-  const [recursos, setRecursos] = useState<string[]>([]);
   const [error, setError] = useState("");
   const set =
     (campo: keyof typeof formulario) =>
@@ -113,7 +100,6 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
       horaFin: formulario.horaFin,
       lugar: formulario.lugar,
       cupoMaximo: Number(formulario.cupoMaximo),
-      recursos,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Datos inválidos.");
@@ -133,7 +119,6 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
     const id = add(parsed.data);
     setError("");
     setFormulario({ ...formulario, nombre: "" });
-    setRecursos([]);
     onClose();
     toast("Actividad creada", `${id} quedó Programada.`);
   }
@@ -225,27 +210,6 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
             value={formulario.horaFin}
             onChange={set("horaFin")}
           />
-        </div>
-      </div>
-      <div className="f">
-        <label>Recursos</label>
-        <div className="rg">
-          {RECURSOS.map((recurso) => (
-            <label key={recurso} className="ck">
-              <input
-                type="checkbox"
-                checked={recursos.includes(recurso)}
-                onChange={() =>
-                  setRecursos(
-                    recursos.includes(recurso)
-                      ? recursos.filter((elemento) => elemento !== recurso)
-                      : [...recursos, recurso]
-                  )
-                }
-              />
-              {recurso}
-            </label>
-          ))}
         </div>
       </div>
       <div className="row" style={{ justifyContent: "flex-end" }}>
