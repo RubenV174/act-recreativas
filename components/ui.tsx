@@ -95,8 +95,7 @@ export function Dialog({
 }) {
   useEffect(() => {
     if (!open) return;
-    const kd = (e: KeyboardEvent) =>
-      e.key === "Escape" && onClose();
+    const kd = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", kd);
     return () => removeEventListener("keydown", kd);
   }, [open, onClose]);

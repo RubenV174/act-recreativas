@@ -53,7 +53,8 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 ## Modelo de dominio
 
 - `Actividad`: `id` (`ACT-###`), `nombre`, `tipo` (`Torneo` | `Recreativa`), `fecha` (`AAAA-MM-DD`), `horaInicio`/`horaFin` (`HH:MM`), `lugar`, `cupoMaximo`, `recursos`, `estado` (`Programada` | `Finalizada`), `listaGenerada`, `participantes`, `observaciones`, `resultados`, `enviado`.
-- `Participante`: `idHabitacion` (`H-###`), `nombre`, `equipo` (`N/A` | `1`–`4`), `asistencia`, `posicion`.
+- `Participante`: `idHabitacion` (`HAB-###`), `nombre`, `equipo` (`N/A` | `1`–`4`), `asistencia`, `posicion`.
+- Tabla `huesped_estancia`: datos de la estancia que expone la API de Recepción: `numero_habitacion` (`HAB-###`), `nombre_huesped`, `fecha_entrada`, `fecha_salida`.
 - En Zod la asistencia usa `Pendiente` | `Asistió` | `No asistió`; el store la guarda como `boolean | null`. Convierte con `asistenciaDesdeBool` / `asistenciaABool`.
 - Los códigos de requisito (`SCA-*`, `SRS-*`, `SRA-*`, `FR01-01`, `R01`, `R02`, `YA_REGISTRADO`) vienen de la especificación del sistema: consérvalos en nombres, comentarios, textos y mensajes.
 
@@ -72,6 +73,7 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 - `HOY = "2026-11-18"` y `REGISTRO_HUESPEDES` están fijos en `lib/store.tsx`; en producción vendrían de la fecha real y del microservicio de Recepción.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.
+- SRA-5 arma y valida el contrato de Administración (`PremioAdministracion`) y simula el acuse (`AcuseAdministracion`); todavía no hay llamada real. El endpoint se configurará con `ADMINISTRACION_API_URL` y solo se envía el premio del 1.º lugar.
 - No hay tests configurados: verifica con `pnpm typecheck`, `pnpm lint` y una prueba manual del recorrido en el navegador.
 - `next.config.ts` habilita `cacheComponents` y `partialPrefetching` (Next 16). Consulta `node_modules/next/dist/docs/` antes de cambiar APIs o convenciones de Next.
 

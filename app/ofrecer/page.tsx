@@ -182,13 +182,13 @@ export default function Ofrecer() {
           <input
             id="rh"
             className="in mono"
-            placeholder="H-501"
+            placeholder="HAB-501"
             value={habitacion}
             onChange={(evento) => setHabitacion(evento.target.value)}
           />
           <small>
-            Demo: H-501 y H-502 son huéspedes registrados; cualquier otro ID se
-            rechaza (R01).
+            Demo: HAB-501 y HAB-502 son huéspedes registrados; cualquier otro ID
+            se rechaza (R01).
           </small>
         </div>
         {respuesta && (

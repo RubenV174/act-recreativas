@@ -11,6 +11,7 @@ import {
   ActividadCrear,
   EstadoAsistencia,
   TomarAsistencia,
+  type AcuseAdministracion,
 } from "@/lib/schemas";
 
 export type Participante = {
@@ -19,6 +20,7 @@ export type Participante = {
   equipo: string;
   asistencia: boolean | null;
   posicion?: number;
+  importe?: string;
 };
 export type Actividad = {
   id: string;
@@ -33,13 +35,19 @@ export type Actividad = {
   listaGenerada: boolean;
   participantes: Participante[];
   observaciones?: string;
-  resultados?: { idHabitacion: string; nombre: string; posicion: number }[];
+  resultados?: {
+    idHabitacion: string;
+    nombre: string;
+    posicion: number;
+    importe: string;
+  }[];
   enviado?: boolean;
+  acuse?: AcuseAdministracion; // respuesta simulada de Administración
 };
 
 // Fecha "de hoy" fija para la demo; en producción usa new Date().
 export const HOY = "2026-11-18";
-// Registro de huéspedes (en producción lo consulta SRS-3 al microservicio de Recepción).
+// Registro de huéspedes (en producción viene de `huesped_estancia` vía la API de Recepción).
 export const REGISTRO_HUESPEDES: Record<string, string> = {
   "HAB-204": "Mariana Salcido Ruiz",
   "HAB-117": "Jorge Valenzuela",
@@ -153,14 +161,26 @@ const SEED: Actividad[] = [
         idHabitacion: "HAB-204",
         nombre: REGISTRO_HUESPEDES["HAB-204"],
         posicion: 1,
+        importe: "150.25",
       },
       {
         idHabitacion: "HAB-117",
         nombre: REGISTRO_HUESPEDES["HAB-117"],
         posicion: 2,
+        importe: "75.00",
       },
     ],
     enviado: true,
+    acuse: {
+      id_movimiento: 12,
+      id_cuenta: 1,
+      area_origen: "GAR",
+      folio_origen: "GAR-PRUEBA-012",
+      tipo: "ABONO",
+      concepto: "Premio: Búsqueda del tesoro",
+      importe: "150.25",
+      fecha_hora: "2026-11-07T13:00:00-07:00",
+    },
   },
 ];
 
