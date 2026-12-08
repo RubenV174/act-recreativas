@@ -1,0 +1,2 @@
+ALTER TABLE "resultados" DROP CONSTRAINT "resultados_actividad_posicion_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "resultados_actividad_posicion_unique" ON "resultados" USING btree ("id_actividad","posicion") WHERE "resultados"."posicion" > 1;

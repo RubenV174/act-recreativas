@@ -3,202 +3,85 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
-import { z } from "zod";
 import {
-  ActividadCrear,
-  EstadoAsistencia,
-  TomarAsistencia,
+  asistenciaDesdeBool,
+  type ActividadCrear,
   type AcuseAdministracion,
+  type HuespedAPI,
 } from "@/lib/schemas";
+import { api, ErrorApi } from "@/lib/api/client";
+import {
+  aActividad,
+  aParticipante,
+  type Actividad,
+  type Participante,
+} from "@/lib/api/adapters";
 
-export type Participante = {
-  idHabitacion: string;
-  nombre: string;
-  equipo: string;
-  asistencia: boolean | null;
-  posicion?: number;
-  importe?: string;
-};
-export type Actividad = {
-  id: string;
-  nombre: string;
-  tipo: "Torneo" | "Recreativa";
-  fecha: string;
-  horaInicio: string;
-  horaFin: string;
-  lugar: string;
-  cupoMaximo: number;
-  estado: "Programada" | "Finalizada";
-  listaGenerada: boolean;
-  participantes: Participante[];
-  observaciones?: string;
-  resultados?: {
-    idHabitacion: string;
-    nombre: string;
-    posicion: number;
-    importe: string;
-  }[];
-  enviado?: boolean;
-  acuse?: AcuseAdministracion; // respuesta simulada de Administración
+export type { Actividad, Participante } from "@/lib/api/adapters";
+
+/** Fecha local en formato AAAA-MM-DD. */
+export const hoyISO = () => {
+  const ahora = new Date();
+  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
 };
 
-// Fecha "de hoy" fija para la demo; en producción usa new Date().
-export const HOY = "2026-11-18";
-// Registro de huéspedes (en producción viene de `huesped_estancia` vía la API de Recepción).
-export const REGISTRO_HUESPEDES: Record<string, string> = {
-  "HAB-204": "Mariana Salcido Ruiz",
-  "HAB-117": "Jorge Valenzuela",
-  "HAB-312": "Ana Beltrán",
-  "HAB-209": "Luis Encinas",
-  "HAB-405": "Paola Duarte",
-  "HAB-118": "Rodrigo Félix",
-  "HAB-221": "Sofía Acuña",
-  "HAB-330": "Diego Montoya",
-  "HAB-501": "Camila Ortega",
-  "HAB-502": "Iván Soto",
-};
 export const ESTADO_TONO = {
   Programada: "info",
   Finalizada: "success",
 } as const;
+
 export const formatDate = (fecha: string) =>
   fecha.split("-").reverse().join("/");
+
 export const folio = (actividad: Actividad) =>
-  "ACTR-2026-" + String(+actividad.id.slice(4)).padStart(5, "0");
+  actividad.lista?.folio ??
+  "ACTR-" +
+    new Date().getFullYear() +
+    "-" +
+    actividad.id.slice(4).padStart(5, "0");
+
 export const free = (actividad: Actividad) =>
   actividad.cupoMaximo - actividad.participantes.length;
 
-// Crea participantes tomando los primeros huéspedes del registro; resolver define su asistencia.
-const crearParticipantesDesdeRegistro = (
-  cantidad: number,
-  resolver?: (indice: number) => boolean | null
-): Participante[] =>
-  Object.keys(REGISTRO_HUESPEDES)
-    .slice(0, cantidad)
-    .map((idHabitacion, indice) => ({
-      idHabitacion,
-      nombre: REGISTRO_HUESPEDES[idHabitacion],
-      equipo: "N/A",
-      asistencia: resolver ? resolver(indice) : null,
-    }));
-
-const SEED: Actividad[] = [
-  {
-    id: "ACT-014",
-    nombre: "Torneo de voleibol de playa",
-    tipo: "Torneo",
-    fecha: "2026-11-18",
-    horaInicio: "17:00",
-    horaFin: "19:00",
-    lugar: "Cancha de arena",
-    cupoMaximo: 12,
-    estado: "Programada",
-    listaGenerada: false,
-    participantes: crearParticipantesDesdeRegistro(8),
-  },
-  {
-    id: "ACT-015",
-    nombre: "Clase de yoga al amanecer",
-    tipo: "Recreativa",
-    fecha: "2026-11-19",
-    horaInicio: "07:00",
-    horaFin: "08:00",
-    lugar: "Terraza norte",
-    cupoMaximo: 20,
-    estado: "Programada",
-    listaGenerada: false,
-    participantes: crearParticipantesDesdeRegistro(5),
-  },
-  {
-    id: "ACT-016",
-    nombre: "Taller de cerámica",
-    tipo: "Recreativa",
-    fecha: "2026-11-20",
-    horaInicio: "16:00",
-    horaFin: "18:00",
-    lugar: "Sala de arte",
-    cupoMaximo: 8,
-    estado: "Programada",
-    listaGenerada: false,
-    participantes: crearParticipantesDesdeRegistro(8),
-  },
-  {
-    id: "ACT-013",
-    nombre: "Noche de trivia",
-    tipo: "Torneo",
-    fecha: "2026-11-17",
-    horaInicio: "21:00",
-    horaFin: "23:00",
-    lugar: "Salón Sierra",
-    cupoMaximo: 40,
-    estado: "Finalizada",
-    listaGenerada: true,
-    participantes: crearParticipantesDesdeRegistro(
-      7,
-      (indice) => indice !== 3
-    ).map((participante, indice) => ({
-      ...participante,
-      equipo: String((indice % 3) + 1),
-    })),
-  },
-  {
-    id: "ACT-012",
-    nombre: "Búsqueda del tesoro",
-    tipo: "Torneo",
-    fecha: "2026-11-07",
-    horaInicio: "11:00",
-    horaFin: "13:00",
-    lugar: "Jardines",
-    cupoMaximo: 30,
-    estado: "Finalizada",
-    listaGenerada: true,
-    participantes: crearParticipantesDesdeRegistro(6, () => true),
-    resultados: [
-      {
-        idHabitacion: "HAB-204",
-        nombre: REGISTRO_HUESPEDES["HAB-204"],
-        posicion: 1,
-        importe: "150.25",
-      },
-      {
-        idHabitacion: "HAB-117",
-        nombre: REGISTRO_HUESPEDES["HAB-117"],
-        posicion: 2,
-        importe: "75.00",
-      },
-    ],
-    enviado: true,
-    acuse: {
-      id_movimiento: 12,
-      id_cuenta: 1,
-      area_origen: "GAR",
-      folio_origen: "GAR-PRUEBA-012",
-      tipo: "ABONO",
-      concepto: "Premio: Búsqueda del tesoro",
-      importe: "150.25",
-      fecha_hora: "2026-11-07T13:00:00-07:00",
-    },
-  },
-];
-
 type Ctx = {
   actividades: Actividad[];
+  huespedes: HuespedAPI[];
+  cargando: boolean;
+  error: string | null;
   msg: { titulo: string; detalle: string } | null;
-  update: (id: string, actualizar: (actividad: Actividad) => Actividad) => void;
-  add: (datos: ActividadCrear) => string;
+  recargar: () => Promise<void>;
+  crearActividad: (datos: ActividadCrear) => Promise<Actividad>;
+  registrarParticipante: (
+    actividadId: string,
+    idHabitacion: string
+  ) => Promise<Participante>;
+  generarLista: (actividadId: string) => Promise<string>;
+  guardarObservaciones: (
+    actividadId: string,
+    observaciones: string
+  ) => Promise<void>;
   marcarAsistencia: (
     actividadId: string,
     asistencias: {
       idHabitacion: string;
-      asistencia: z.infer<typeof EstadoAsistencia>;
+      asistencia: "Pendiente" | "Asistió" | "No asistió";
       equipo: string;
     }[]
-  ) => boolean;
+  ) => Promise<void>;
+  finalizarActividad: (actividadId: string) => Promise<void>;
+  guardarResultados: (
+    actividadId: string,
+    ganadores: { idHabitacion: string; posicion: number; importe: string }[]
+  ) => Promise<void>;
+  enviarAdministracion: (actividadId: string) => Promise<AcuseAdministracion>;
   toast: (titulo: string, detalle: string) => void;
 };
+
 const C = createContext<Ctx>(null as unknown as Ctx);
 export const useStore = () => useContext(C);
 
@@ -211,94 +94,262 @@ export function useSel(list: Actividad[]) {
   ] as const;
 }
 
+const mensajeDe = (error: unknown) =>
+  error instanceof ErrorApi
+    ? error.message
+    : error instanceof Error
+      ? error.message
+      : "No fue posible completar la operación.";
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [actividades, setActividades] = useState<Actividad[]>(SEED);
+  const [actividades, setActividades] = useState<Actividad[]>([]);
+  const [huespedes, setHuespedes] = useState<HuespedAPI[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Ctx["msg"]>(null);
-  const update = useCallback(
-    (id: string, actualizar: (actividad: Actividad) => Actividad) =>
-      setActividades((lista) =>
-        lista.map((actividad) =>
-          actividad.id === id ? actualizar(actividad) : actividad
-        )
-      ),
-    []
-  );
-  const add = useCallback(
-    (datos: ActividadCrear) => {
-      const v = ActividadCrear.parse(datos);
-      const id =
-        "ACT-0" +
-        (Math.max(
-          ...actividades.map((actividadActual) => +actividadActual.id.slice(4))
-        ) +
-          1);
-      const act: Actividad = {
-        id,
-        nombre: v.nombre,
-        tipo: v.tipo,
-        fecha: v.fecha,
-        horaInicio: v.horaInicio,
-        horaFin: v.horaFin,
-        lugar: v.lugar ?? "",
-        cupoMaximo: v.cupoMaximo,
-        estado: "Programada",
-        listaGenerada: false,
-        participantes: [],
-      };
-      setActividades((lista) => [...lista, act]);
-      return id;
-    },
-    [actividades]
-  );
-  const marcarAsistencia = useCallback(
-    (
-      actividadId: string,
-      asistencias: {
-        idHabitacion: string;
-        asistencia: z.infer<typeof EstadoAsistencia>;
-        equipo: string;
-      }[]
-    ) => {
-      const parsed = TomarAsistencia.safeParse({ actividadId, asistencias });
-      if (!parsed.success) return false;
-      setActividades((lista) =>
-        lista.map((actividadActual) => {
-          if (actividadActual.id !== actividadId) return actividadActual;
-          const mapa = new Map(
-            asistencias.map(
-              (asistencia) => [asistencia.idHabitacion, asistencia] as const
-            )
-          );
-          return {
-            ...actividadActual,
-            participantes: actividadActual.participantes.map((participante) => {
-              const asistencia = mapa.get(participante.idHabitacion);
-              if (!asistencia) return participante;
-              return {
-                ...participante,
-                asistencia:
-                  asistencia.asistencia === "Pendiente"
-                    ? null
-                    : asistencia.asistencia === "Asistió",
-                equipo: asistencia.equipo,
-              };
-            }),
-          };
-        })
-      );
-      return true;
-    },
-    []
-  );
+
   const toast = useCallback((titulo: string, detalle: string) => {
     setMsg({ titulo, detalle });
     setTimeout(() => setMsg(null), 5000);
   }, []);
+
+  const recargar = useCallback(async () => {
+    setCargando(true);
+    try {
+      const [actividadesApi, huespedesApi] = await Promise.all([
+        api.actividades.listar(),
+        api.huespedes.listar(),
+      ]);
+      setActividades(actividadesApi.map(aActividad));
+      setHuespedes(huespedesApi);
+      setError(null);
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // La carga inicial es una sincronización con el API; el estado se actualiza
+    // al resolver la promesa, no de forma síncrona en el efecto.
+    queueMicrotask(() => {
+      void recargar();
+    });
+  }, [recargar]);
+
+  const reemplazarActividad = useCallback((actividad: Actividad) => {
+    setActividades((lista) =>
+      lista.map((actual) => (actual.id === actividad.id ? actividad : actual))
+    );
+  }, []);
+
+  const crearActividad = useCallback(async (datos: ActividadCrear) => {
+    const respuesta = await api.actividades.crear({
+      nombre: datos.nombre,
+      tipo: datos.tipo,
+      fecha_actividad: datos.fecha,
+      hora_inicio: datos.horaInicio,
+      hora_fin: datos.horaFin,
+      lugar: datos.lugar,
+      cupo_maximo: datos.cupoMaximo,
+    });
+    const actividad = aActividad(respuesta);
+    setActividades((lista) => [actividad, ...lista]);
+    setError(null);
+    return actividad;
+  }, []);
+
+  const registrarParticipante = useCallback(
+    async (actividadId: string, idHabitacion: string) => {
+      const respuesta = await api.actividades.registrar(
+        actividadId,
+        idHabitacion
+      );
+      const participante = aParticipante(respuesta.participante);
+      setActividades((lista) =>
+        lista.map((actividad) =>
+          actividad.id === actividadId
+            ? {
+                ...actividad,
+                participantes: [...actividad.participantes, participante],
+              }
+            : actividad
+        )
+      );
+      setError(null);
+      return participante;
+    },
+    []
+  );
+
+  const generarLista = useCallback(
+    async (actividadId: string) => {
+      const respuesta = await api.actividades.generarLista(actividadId);
+      reemplazarActividad(aActividad(respuesta.actividad));
+      setError(null);
+      return respuesta.lista.folio;
+    },
+    [reemplazarActividad]
+  );
+
+  const guardarObservaciones = useCallback(
+    async (actividadId: string, observaciones: string) => {
+      setActividades((lista) =>
+        lista.map((actividad) =>
+          actividad.id === actividadId && actividad.lista
+            ? {
+                ...actividad,
+                lista: { ...actividad.lista, observaciones },
+              }
+            : actividad
+        )
+      );
+      try {
+        const respuesta = await api.actividades.actualizarLista(actividadId, {
+          observaciones,
+        });
+        reemplazarActividad(aActividad(respuesta.actividad));
+        setError(null);
+      } catch (fallo) {
+        setError(mensajeDe(fallo));
+        await recargar();
+        throw fallo;
+      }
+    },
+    [recargar, reemplazarActividad]
+  );
+
+  const marcarAsistencia = useCallback(
+    async (
+      actividadId: string,
+      asistencias: {
+        idHabitacion: string;
+        asistencia: "Pendiente" | "Asistió" | "No asistió";
+        equipo: string;
+      }[]
+    ) => {
+      const mapa = new Map(
+        asistencias.map((item) => [item.idHabitacion, item])
+      );
+      setActividades((lista) =>
+        lista.map((actividad) =>
+          actividad.id === actividadId
+            ? {
+                ...actividad,
+                participantes: actividad.participantes.map((participante) => {
+                  const cambio = mapa.get(participante.idHabitacion);
+                  if (!cambio) return participante;
+                  return {
+                    ...participante,
+                    asistencia:
+                      cambio.asistencia === "Pendiente"
+                        ? null
+                        : cambio.asistencia === "Asistió",
+                    equipo: cambio.equipo,
+                  };
+                }),
+              }
+            : actividad
+        )
+      );
+      try {
+        const respuesta = await api.actividades.marcarAsistencia(
+          actividadId,
+          asistencias.map((item) => ({
+            id_habitacion: item.idHabitacion,
+            asistencia: item.asistencia,
+            num_equipo: item.equipo === "N/A" ? null : Number(item.equipo),
+          }))
+        );
+        reemplazarActividad(aActividad(respuesta.actividad));
+        setError(null);
+      } catch (fallo) {
+        setError(mensajeDe(fallo));
+        await recargar();
+        throw fallo;
+      }
+    },
+    [recargar, reemplazarActividad]
+  );
+
+  const finalizarActividad = useCallback(
+    async (actividadId: string) => {
+      const respuesta = await api.actividades.finalizar(actividadId);
+      reemplazarActividad(aActividad(respuesta.actividad));
+      setError(null);
+    },
+    [reemplazarActividad]
+  );
+
+  const guardarResultados = useCallback(
+    async (
+      actividadId: string,
+      ganadores: { idHabitacion: string; posicion: number; importe: string }[]
+    ) => {
+      const respuesta = await api.actividades.guardarResultados(
+        actividadId,
+        ganadores.map((ganador) => ({
+          id_habitacion: ganador.idHabitacion,
+          posicion: ganador.posicion,
+          importe: ganador.importe,
+        }))
+      );
+      reemplazarActividad(aActividad(respuesta.actividad));
+      setError(null);
+    },
+    [reemplazarActividad]
+  );
+
+  const enviarAdministracion = useCallback(async (actividadId: string) => {
+    const respuesta = await api.actividades.enviarAdministracion(actividadId);
+    const acuse = respuesta.acuse;
+    setActividades((lista) =>
+      lista.map((actividad) =>
+        actividad.id === actividadId
+          ? {
+              ...actividad,
+              enviado: true,
+              acuse,
+              envio: {
+                folioOrigen: acuse.folio_origen,
+                estado: "enviado",
+                fechaHora: acuse.fecha_hora,
+                error: null,
+                acuse,
+              },
+            }
+          : actividad
+      )
+    );
+    setError(null);
+    return acuse;
+  }, []);
+
   return (
     <C.Provider
-      value={{ actividades, msg, update, add, marcarAsistencia, toast }}
+      value={{
+        actividades,
+        huespedes,
+        cargando,
+        error,
+        msg,
+        recargar,
+        crearActividad,
+        registrarParticipante,
+        generarLista,
+        guardarObservaciones,
+        marcarAsistencia,
+        finalizarActividad,
+        guardarResultados,
+        enviarAdministracion,
+        toast,
+      }}
     >
       {children}
     </C.Provider>
   );
 }
+
+/** Convierte la asistencia visual al contrato de la API. */
+export const asistenciaApi = asistenciaDesdeBool;

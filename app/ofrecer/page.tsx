@@ -1,30 +1,27 @@
 "use client";
-import { useState } from "react";
-import {
-  HOY,
-  REGISTRO_HUESPEDES,
-  formatDate,
-  free,
-  useStore,
-} from "@/lib/store";
+import { Suspense, useState } from "react";
+import { formatDate, free, hoyISO, useStore } from "@/lib/store";
 import { Alert, Badge, Dialog, PageHead } from "@/components/ui";
-import {
-  Participante,
-  RespuestaRegistro,
-  SolicitudRegistro,
-} from "@/lib/schemas";
+import { idHabitacion as esquemaHabitacion } from "@/lib/schemas";
+import { ErrorApi } from "@/lib/api/client";
+
+type Respuesta =
+  | { resultado: "confirmada"; nombre: string }
+  | { resultado: "rechazada"; codigo: string; mensaje: string };
 
 /** Vista 2 · Ofrecer actividades (SRS-1 Consultar, SRS-2 Seleccionar, SRS-3 a SRS-6). */
-export default function Ofrecer() {
-  const { actividades, update } = useStore();
+function Contenido() {
+  const { actividades, registrarParticipante } = useStore();
   const [tipo, setTipo] = useState("Todos");
   const [registrarId, setRegistrarId] = useState<string | null>(null);
   const [habitacion, setHabitacion] = useState("");
-  const [respuesta, setRespuesta] = useState<RespuestaRegistro | null>(null);
+  const [respuesta, setRespuesta] = useState<Respuesta | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const hoy = hoyISO();
   const disponibles = actividades.filter(
     (actividad) =>
       actividad.estado === "Programada" &&
-      actividad.fecha >= HOY &&
+      actividad.fecha >= hoy &&
       (tipo === "Todos" || actividad.tipo === tipo)
   );
   const seleccionada = actividades.find(
@@ -36,65 +33,40 @@ export default function Ofrecer() {
     setHabitacion("");
     setRespuesta(null);
   };
-  function registrar() {
+
+  async function registrar() {
     if (!seleccionada) return;
     const idHabitacion = habitacion.trim().toUpperCase();
-    const solicitud = SolicitudRegistro.safeParse({
-      actividadId: seleccionada.id,
-      idHabitacion,
-    });
-    if (!solicitud.success) {
+    const validacion = esquemaHabitacion.safeParse(idHabitacion);
+    if (!validacion.success) {
       setRespuesta({
         resultado: "rechazada",
         codigo: "R01",
-        mensaje: solicitud.error.issues[0]?.message ?? "Solicitud inválida.",
+        mensaje: validacion.error.issues[0]?.message ?? "Solicitud inválida.",
       });
       return;
     }
-    const participante: Participante = {
-      actividadId: solicitud.data.actividadId,
-      idHabitacion: solicitud.data.idHabitacion,
-      nombre: REGISTRO_HUESPEDES[idHabitacion] ?? "",
-      asistencia: "Pendiente",
-      equipo: "N/A",
-    };
-    if (!REGISTRO_HUESPEDES[idHabitacion])
-      return setRespuesta({
+    setEnviando(true);
+    try {
+      const participante = await registrarParticipante(
+        seleccionada.id,
+        idHabitacion
+      );
+      setRespuesta({ resultado: "confirmada", nombre: participante.nombre });
+    } catch (fallo) {
+      setRespuesta({
         resultado: "rechazada",
-        codigo: "R01",
+        codigo: fallo instanceof ErrorApi ? (fallo.codigo ?? "R01") : "R01",
         mensaje:
-          "No encontramos esa habitación. Las actividades son solo para huéspedes del hotel.",
+          fallo instanceof Error
+            ? fallo.message
+            : "No fue posible completar el registro.",
       });
-    if (free(seleccionada) <= 0)
-      return setRespuesta({
-        resultado: "rechazada",
-        codigo: "R02",
-        mensaje: "La actividad no tiene cupo disponible.",
-      });
-    if (
-      seleccionada.participantes.some(
-        (participante) => participante.idHabitacion === idHabitacion
-      )
-    )
-      return setRespuesta({
-        resultado: "rechazada",
-        codigo: "YA_REGISTRADO",
-        mensaje: `${REGISTRO_HUESPEDES[idHabitacion]} ya está inscrito en esta actividad.`,
-      });
-    update(seleccionada.id, (actividad) => ({
-      ...actividad,
-      participantes: [
-        ...actividad.participantes,
-        {
-          idHabitacion,
-          nombre: REGISTRO_HUESPEDES[idHabitacion],
-          equipo: "N/A",
-          asistencia: null,
-        },
-      ],
-    }));
-    setRespuesta({ resultado: "confirmada", participante });
+    } finally {
+      setEnviando(false);
+    }
   }
+
   return (
     <>
       <PageHead
@@ -203,7 +175,7 @@ export default function Ofrecer() {
             }
           >
             {respuesta.resultado === "confirmada"
-              ? `${respuesta.participante.nombre}, te esperamos. Recepción fue notificada.`
+              ? `${respuesta.nombre}, te esperamos. Recepción fue notificada.`
               : respuesta.mensaje}
           </Alert>
         )}
@@ -211,11 +183,21 @@ export default function Ofrecer() {
           <button className="btn o" onClick={cerrar}>
             Cerrar
           </button>
-          <button className="btn d" onClick={registrar}>
-            Confirmar registro
+          <button className="btn d" onClick={registrar} disabled={enviando}>
+            {enviando ? "Registrando…" : "Confirmar registro"}
           </button>
         </div>
       </Dialog>
     </>
+  );
+}
+
+export default function Ofrecer() {
+  return (
+    <Suspense
+      fallback={<div className="card empty">Cargando actividades…</div>}
+    >
+      <Contenido />
+    </Suspense>
   );
 }

@@ -1,0 +1,758 @@
+{
+  "id": "f21a87c8-e731-40d0-8520-b86b978d90cc",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.actividades": {
+      "name": "actividades",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(10)",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "'ACT-' || lpad(nextval('actividades_numero_seq')::text, 3, '0')"
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_actividad": {
+          "name": "fecha_actividad",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hora_inicio": {
+          "name": "hora_inicio",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hora_fin": {
+          "name": "hora_fin",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lugar": {
+          "name": "lugar",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cupo_maximo": {
+          "name": "cupo_maximo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Programada'"
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_date"
+        },
+        "id_monitor": {
+          "name": "id_monitor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_coordinador": {
+          "name": "id_coordinador",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "actividades_fecha_idx": {
+          "name": "actividades_fecha_idx",
+          "columns": [
+            {
+              "expression": "fecha_actividad",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actividades_estado_idx": {
+          "name": "actividades_estado_idx",
+          "columns": [
+            {
+              "expression": "estado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actividades_tipo_idx": {
+          "name": "actividades_tipo_idx",
+          "columns": [
+            {
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "actividades_id_monitor_usuarios_id_fk": {
+          "name": "actividades_id_monitor_usuarios_id_fk",
+          "tableFrom": "actividades",
+          "tableTo": "usuarios",
+          "columnsFrom": ["id_monitor"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "actividades_id_coordinador_usuarios_id_fk": {
+          "name": "actividades_id_coordinador_usuarios_id_fk",
+          "tableFrom": "actividades",
+          "tableTo": "usuarios",
+          "columnsFrom": ["id_coordinador"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "actividades_tipo_check": {
+          "name": "actividades_tipo_check",
+          "value": "\"actividades\".\"tipo\" in ('Torneo', 'Recreativa')"
+        },
+        "actividades_estado_check": {
+          "name": "actividades_estado_check",
+          "value": "\"actividades\".\"estado\" in ('Programada', 'Finalizada')"
+        },
+        "actividades_cupo_check": {
+          "name": "actividades_cupo_check",
+          "value": "\"actividades\".\"cupo_maximo\" > 0"
+        },
+        "actividades_horario_check": {
+          "name": "actividades_horario_check",
+          "value": "\"actividades\".\"hora_fin\" > \"actividades\".\"hora_inicio\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.envios_administracion": {
+      "name": "envios_administracion",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "envios_administracion_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "id_actividad": {
+          "name": "id_actividad",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folio_origen": {
+          "name": "folio_origen",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero_habitacion": {
+          "name": "numero_habitacion",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_participante": {
+          "name": "nombre_participante",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_concurso": {
+          "name": "tipo_concurso",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posicion": {
+          "name": "posicion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "importe": {
+          "name": "importe",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_hora": {
+          "name": "fecha_hora",
+          "type": "varchar(25)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pendiente'"
+        },
+        "id_movimiento": {
+          "name": "id_movimiento",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_cuenta": {
+          "name": "id_cuenta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acuse": {
+          "name": "acuse",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "envios_administracion_actividad_idx": {
+          "name": "envios_administracion_actividad_idx",
+          "columns": [
+            {
+              "expression": "id_actividad",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "envios_administracion_id_actividad_actividades_id_fk": {
+          "name": "envios_administracion_id_actividad_actividades_id_fk",
+          "tableFrom": "envios_administracion",
+          "tableTo": "actividades",
+          "columnsFrom": ["id_actividad"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "envios_administracion_numero_habitacion_huesped_estancia_numero_habitacion_fk": {
+          "name": "envios_administracion_numero_habitacion_huesped_estancia_numero_habitacion_fk",
+          "tableFrom": "envios_administracion",
+          "tableTo": "huesped_estancia",
+          "columnsFrom": ["numero_habitacion"],
+          "columnsTo": ["numero_habitacion"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "envios_administracion_folio_origen_unique": {
+          "name": "envios_administracion_folio_origen_unique",
+          "nullsNotDistinct": false,
+          "columns": ["folio_origen"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "envios_administracion_estado_check": {
+          "name": "envios_administracion_estado_check",
+          "value": "\"envios_administracion\".\"estado\" in ('pendiente', 'enviado', 'error')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.huesped_estancia": {
+      "name": "huesped_estancia",
+      "schema": "",
+      "columns": {
+        "numero_habitacion": {
+          "name": "numero_habitacion",
+          "type": "varchar(10)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre_huesped": {
+          "name": "nombre_huesped",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_entrada": {
+          "name": "fecha_entrada",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_salida": {
+          "name": "fecha_salida",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "huesped_estancia_fechas_check": {
+          "name": "huesped_estancia_fechas_check",
+          "value": "\"huesped_estancia\".\"fecha_salida\" >= \"huesped_estancia\".\"fecha_entrada\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.listas_asistencia": {
+      "name": "listas_asistencia",
+      "schema": "",
+      "columns": {
+        "folio": {
+          "name": "folio",
+          "type": "varchar(20)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "id_actividad": {
+          "name": "id_actividad",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_generacion": {
+          "name": "fecha_generacion",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_date"
+        },
+        "hora_generacion": {
+          "name": "hora_generacion",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_time"
+        },
+        "id_responsable": {
+          "name": "id_responsable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observaciones": {
+          "name": "observaciones",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "firma_coordinador": {
+          "name": "firma_coordinador",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "listas_asistencia_actividad_idx": {
+          "name": "listas_asistencia_actividad_idx",
+          "columns": [
+            {
+              "expression": "id_actividad",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "listas_asistencia_id_actividad_actividades_id_fk": {
+          "name": "listas_asistencia_id_actividad_actividades_id_fk",
+          "tableFrom": "listas_asistencia",
+          "tableTo": "actividades",
+          "columnsFrom": ["id_actividad"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "listas_asistencia_id_responsable_usuarios_id_fk": {
+          "name": "listas_asistencia_id_responsable_usuarios_id_fk",
+          "tableFrom": "listas_asistencia",
+          "tableTo": "usuarios",
+          "columnsFrom": ["id_responsable"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "listas_asistencia_id_actividad_unique": {
+          "name": "listas_asistencia_id_actividad_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id_actividad"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.participantes": {
+      "name": "participantes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "participantes_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "id_actividad": {
+          "name": "id_actividad",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_habitacion": {
+          "name": "id_habitacion",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asistencia": {
+          "name": "asistencia",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Pendiente'"
+        },
+        "num_equipo": {
+          "name": "num_equipo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "participantes_actividad_idx": {
+          "name": "participantes_actividad_idx",
+          "columns": [
+            {
+              "expression": "id_actividad",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "participantes_id_actividad_actividades_id_fk": {
+          "name": "participantes_id_actividad_actividades_id_fk",
+          "tableFrom": "participantes",
+          "tableTo": "actividades",
+          "columnsFrom": ["id_actividad"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "participantes_id_habitacion_huesped_estancia_numero_habitacion_fk": {
+          "name": "participantes_id_habitacion_huesped_estancia_numero_habitacion_fk",
+          "tableFrom": "participantes",
+          "tableTo": "huesped_estancia",
+          "columnsFrom": ["id_habitacion"],
+          "columnsTo": ["numero_habitacion"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "participantes_actividad_habitacion_unique": {
+          "name": "participantes_actividad_habitacion_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id_actividad", "id_habitacion"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "participantes_asistencia_check": {
+          "name": "participantes_asistencia_check",
+          "value": "\"participantes\".\"asistencia\" in ('Pendiente', 'Asistió', 'No asistió')"
+        },
+        "participantes_equipo_check": {
+          "name": "participantes_equipo_check",
+          "value": "\"participantes\".\"num_equipo\" is null or \"participantes\".\"num_equipo\" between 1 and 4"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.resultados": {
+      "name": "resultados",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "resultados_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "id_actividad": {
+          "name": "id_actividad",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_habitacion": {
+          "name": "id_habitacion",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posicion": {
+          "name": "posicion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "importe": {
+          "name": "importe",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "resultados_participante_fk": {
+          "name": "resultados_participante_fk",
+          "tableFrom": "resultados",
+          "tableTo": "participantes",
+          "columnsFrom": ["id_actividad", "id_habitacion"],
+          "columnsTo": ["id_actividad", "id_habitacion"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "resultados_actividad_posicion_unique": {
+          "name": "resultados_actividad_posicion_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id_actividad", "posicion"]
+        },
+        "resultados_actividad_habitacion_unique": {
+          "name": "resultados_actividad_habitacion_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id_actividad", "id_habitacion"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "resultados_posicion_check": {
+          "name": "resultados_posicion_check",
+          "value": "\"resultados\".\"posicion\" >= 1"
+        },
+        "resultados_importe_check": {
+          "name": "resultados_importe_check",
+          "value": "\"resultados\".\"importe\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usuarios": {
+      "name": "usuarios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "usuarios_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usuarios_rol_check": {
+          "name": "usuarios_rol_check",
+          "value": "\"usuarios\".\"rol\" in ('Coordinador', 'Monitor', 'Apoyo')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {
+    "public.actividades_numero_seq": {
+      "name": "actividades_numero_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "1",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    }
+  },
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

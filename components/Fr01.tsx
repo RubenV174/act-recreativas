@@ -1,9 +1,8 @@
 "use client";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   formatDate,
   folio,
-  HOY,
   useStore,
   type Actividad,
   type Participante,
@@ -42,9 +41,17 @@ export default function Fr01({
   actividad: Actividad;
   take: boolean;
 }) {
-  const { update: upd, marcarAsistencia } = useStore();
+  const { guardarObservaciones, marcarAsistencia } = useStore();
   const lock = !take || actividad.estado === "Finalizada";
   const participantes = actividad.participantes;
+  const observacionesGuardadas = actividad.lista?.observaciones ?? "";
+  const [borrador, setBorrador] = useState<{
+    id: string;
+    valor: string;
+  } | null>(null);
+  const observaciones =
+    borrador?.id === actividad.id ? borrador.valor : observacionesGuardadas;
+
   const asistieron = participantes.filter(
     (participante) => participante.asistencia === true
   ).length;
@@ -64,7 +71,9 @@ export default function Fr01({
           : "No asistió") as z.infer<typeof EstadoAsistencia>,
       equipo: participante.equipo,
     }));
-    marcarAsistencia(actividad.id, asistencias);
+    void marcarAsistencia(actividad.id, asistencias).catch(() => {
+      /* el store conserva el mensaje de error y recarga el estado */
+    });
   };
 
   return (
@@ -88,13 +97,13 @@ export default function Fr01({
             </span>
           </Campo>
           <Campo numero={2} etiqueta="Fecha">
-            {formatDate(HOY)}
+            {formatDate(actividad.lista?.fechaGeneracion ?? actividad.fecha)}
           </Campo>
           <Campo numero={3} etiqueta="Responsable">
-            Carlos Montaño
+            {actividad.lista?.responsable ?? actividad.coordinador}
           </Campo>
           <Campo numero={4} etiqueta="Hora">
-            09:15:00
+            {actividad.lista?.horaGeneracion ?? "—"}
           </Campo>
         </div>
       </section>
@@ -114,7 +123,7 @@ export default function Fr01({
             {actividad.lugar}
           </Campo>
           <Campo numero={9} etiqueta="Monitor responsable">
-            Ernesto Valdez
+            {actividad.monitor}
           </Campo>
           <Campo numero={10} etiqueta="Cupo / grupo">
             {actividad.cupoMaximo} personas
@@ -255,13 +264,19 @@ export default function Fr01({
           disabled={lock}
           placeholder="Sin incidencias"
           style={{ height: "auto", padding: "8px 12px", marginTop: 12 }}
-          value={actividad.observaciones ?? ""}
+          value={observaciones}
           onChange={(evento) =>
-            upd(actividad.id, (actual) => ({
-              ...actual,
-              observaciones: evento.target.value,
-            }))
+            setBorrador({ id: actividad.id, valor: evento.target.value })
           }
+          onBlur={() => {
+            if (observaciones !== observacionesGuardadas) {
+              void guardarObservaciones(actividad.id, observaciones).catch(
+                () => {
+                  /* el store conserva el mensaje de error y recarga el estado */
+                }
+              );
+            }
+          }}
         />
       </section>
       <section style={{ textAlign: "center" }}>

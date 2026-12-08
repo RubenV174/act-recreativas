@@ -7,6 +7,10 @@ export const numeroHabitacion = z
   .regex(/^HAB-\d{3}$/, "Formato esperado: HAB-204");
 /* FK de participantes y resultados hacia huesped_estancia.numero_habitacion. */
 export const idHabitacion = numeroHabitacion;
+/* Código de la actividad: ACT-014. La secuencia no tiene límite artificial. */
+export const idActividad = z
+  .string()
+  .regex(/^ACT-\d{3,}$/, "Formato esperado: ACT-014");
 export const fecha = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato AAAA-MM-DD");
@@ -57,7 +61,7 @@ export const UsuarioTabla = z.object({
 export const HuespedEstanciaTabla = z
   .object({
     numero_habitacion: numeroHabitacion, // PK; VARCHAR(10)
-    nombre_huesped: texto(100, "El nombre del huésped"), // VARCHAR(100)
+    nombre_huesped: texto(150, "El nombre del huésped"), // VARCHAR(150)
     fecha_entrada: fecha, // DATE
     fecha_salida: fecha, // DATE
   })
@@ -69,7 +73,7 @@ export const HuespedEstanciaTabla = z
 /* actividades · PK id · FK id_monitor → usuarios.id, id_coordinador → usuarios.id */
 export const ActividadTabla = z
   .object({
-    id: idTabla, // PK
+    id: idActividad, // PK; VARCHAR(10)
     nombre: texto(100, "El nombre"), // VARCHAR(100)
     fecha_actividad: fecha, // DATE
     hora_inicio: hora, // TIME
@@ -94,9 +98,9 @@ export const ActividadTabla = z
  * resultados referencia la pareja (id_actividad, id_habitacion). */
 export const ParticipanteTabla = z.object({
   id: idTabla, // PK
-  id_actividad: idTabla, // FK → actividades.id
+  id_actividad: idActividad, // FK → actividades.id
   id_habitacion: idHabitacion, // FK → huesped_estancia.numero_habitacion
-  nombre: texto(100, "El nombre"), // VARCHAR(100)
+  nombre: texto(150, "El nombre"), // VARCHAR(150)
   asistencia: EstadoAsistencia, // VARCHAR(12)
   num_equipo: z.number().int().min(1).max(4).nullable(), // INTEGER; null = N/A
 });
@@ -105,16 +109,19 @@ export const ParticipanteTabla = z.object({
  * FK (id_actividad, id_habitacion) → participantes (id_actividad, id_habitacion). */
 export const ResultadoTabla = z.object({
   id: idTabla, // PK
-  id_actividad: idTabla, // FK → actividades.id
+  id_actividad: idActividad, // FK → actividades.id
   id_habitacion: idHabitacion, // FK → huesped_estancia.numero_habitacion
   posicion: z.number().int().min(1, "La posición inicia en 1"), // INTEGER
+  importe: z.string().regex(/^\d+\.\d{2}$/, "Importe con dos decimales"), // NUMERIC(10,2)
 });
 
 /* listas_asistencia · PK folio · FK id_actividad → actividades.id,
- * id_responsable → usuarios.id. folio es CHAR(9). */
+ * id_responsable → usuarios.id. folio es VARCHAR(15). */
 export const ListaAsistenciaTabla = z.object({
-  folio: z.string().regex(/^[A-Z]{4}-\d{4}$/, "Formato esperado: ACTR-0001"), // CHAR(9)
-  id_actividad: idTabla, // FK → actividades.id
+  folio: z
+    .string()
+    .regex(/^ACTR-\d{4}-\d{5}$/, "Formato esperado: ACTR-2026-00014"), // VARCHAR(15)
+  id_actividad: idActividad, // FK → actividades.id
   fecha_generacion: fecha, // DATE
   hora_generacion: horaSeg, // TIME
   id_responsable: idTabla, // FK → usuarios.id
@@ -264,7 +271,7 @@ export const fechaHoraAdministracion = z.iso.datetime({
 
 export const PremioAdministracion = z.object({
   numero_habitacion: numeroHabitacion,
-  nombre_participante: texto(100, "El nombre del participante"),
+  nombre_participante: texto(150, "El nombre del participante"),
   tipo_concurso: TipoActividad,
   posicion: z.number().int().min(1),
   fecha_hora: fechaHoraAdministracion,
@@ -322,6 +329,238 @@ export const fechaHoraAhora = (ahora = new Date()) => {
   return `${local.toISOString().slice(0, 19)}-07:00`;
 };
 
+/* ───────── Tabla de envíos a Administración ───────── */
+export const EnvioAdministracionTabla = z.object({
+  id: idTabla,
+  id_actividad: idActividad,
+  folio_origen: folioOrigen,
+  numero_habitacion: idHabitacion,
+  nombre_participante: texto(150, "El nombre del participante"),
+  tipo_concurso: TipoActividad,
+  posicion: z.number().int().min(1),
+  importe: importePremio,
+  fecha_hora: fechaHoraAdministracion,
+  payload: PremioAdministracion,
+  estado: z.enum(["pendiente", "enviado", "error"]),
+  id_movimiento: z.number().int().positive().nullable(),
+  id_cuenta: z.number().int().positive().nullable(),
+  acuse: AcuseAdministracion.nullable(),
+  error: z.string().max(1000).nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+/* ───────── Contratos de la API propia (snake_case) ─────────
+ * La API habla el mismo idioma que la base de datos: columnas en
+ * snake_case. El frontend traduce en lib/api/adapters.ts.
+ */
+
+export const UsuarioAPI = z
+  .object({
+    id: idTabla,
+    nombre: texto(100, "El nombre"),
+    rol: RolUsuario,
+  })
+  .meta({ id: "Usuario", description: "Trabajador del área recreativa" });
+
+export const HuespedAPI = z
+  .object({
+    numero_habitacion: numeroHabitacion,
+    nombre_huesped: texto(150, "El nombre del huésped"),
+    fecha_entrada: fecha,
+    fecha_salida: fecha,
+  })
+  .meta({
+    id: "Huesped",
+    description: "Estancia expuesta por la API de Recepción (E01)",
+  });
+
+export const ParticipanteAPI = z
+  .object({
+    id: idTabla,
+    id_habitacion: idHabitacion,
+    nombre: texto(150, "El nombre"),
+    asistencia: EstadoAsistencia,
+    num_equipo: z.number().int().min(1).max(4).nullable(),
+  })
+  .meta({
+    id: "Participante",
+    description: "Huésped inscrito en una actividad",
+  });
+
+export const ListaAPI = z
+  .object({
+    folio: ListaAsistenciaTabla.shape.folio,
+    fecha_generacion: fecha,
+    hora_generacion: horaSeg,
+    id_responsable: idTabla,
+    responsable: z.string(),
+    observaciones: z.string().nullable(),
+    firma_coordinador: z.boolean(),
+  })
+  .meta({
+    id: "Lista",
+    description: "Lista FR01-01 generada para una actividad",
+  });
+
+export const ResultadoAPI = z
+  .object({
+    id_habitacion: idHabitacion,
+    nombre: z.string(),
+    posicion: z.number().int().min(1),
+    importe: importePremio,
+  })
+  .meta({ id: "Resultado", description: "Ganador registrado en un torneo" });
+
+export const EnvioAPI = z
+  .object({
+    id: idTabla,
+    folio_origen: folioOrigen,
+    estado: z.enum(["pendiente", "enviado", "error"]),
+    id_movimiento: z.number().int().positive().nullable(),
+    id_cuenta: z.number().int().positive().nullable(),
+    acuse: AcuseAdministracion.nullable(),
+    error: z.string().nullable(),
+    fecha_hora: z.string(),
+    created_at: z.string(),
+    updated_at: z.string(),
+  })
+  .meta({
+    id: "Envio",
+    description: "Auditoría del envío del premio a Administración",
+  });
+
+export const ActividadAPI = z
+  .object({
+    id: idActividad,
+    nombre: texto(100, "El nombre"),
+    fecha_actividad: fecha,
+    hora_inicio: hora,
+    hora_fin: hora,
+    lugar: texto(80, "El lugar"),
+    tipo: TipoActividad,
+    cupo_maximo: z.number().int().positive(),
+    estado: EstadoActividad,
+    fecha_creacion: fecha,
+    id_monitor: idTabla,
+    id_coordinador: idTabla,
+    monitor: z.string(),
+    coordinador: z.string(),
+    inscritos: z.number().int().min(0),
+    lista_generada: z.boolean(),
+    lista: ListaAPI.nullable(),
+    participantes: z.array(ParticipanteAPI),
+    resultados: z.array(ResultadoAPI),
+    envio: EnvioAPI.nullable(),
+  })
+  .meta({ id: "Actividad", description: "Actividad recreativa completa" });
+
+export const ActividadCamposAPI = z.object({
+  nombre: texto(100, "El nombre"),
+  tipo: TipoActividad,
+  fecha_actividad: fecha,
+  hora_inicio: hora,
+  hora_fin: hora,
+  lugar: texto(80, "El lugar"),
+  cupo_maximo: z
+    .number()
+    .int()
+    .positive("El cupo máximo debe ser mayor que cero"),
+  id_monitor: idTabla.optional(),
+  id_coordinador: idTabla.optional(),
+});
+
+export const ActividadCrearAPI = ActividadCamposAPI.refine(
+  (datos) => datos.hora_fin > datos.hora_inicio,
+  { path: ["hora_fin"], message: "El término debe ser posterior al inicio" }
+).meta({ id: "ActividadCrear" });
+
+export const ActividadActualizarAPI = ActividadCamposAPI.partial()
+  .refine(
+    (datos) =>
+      !datos.hora_inicio ||
+      !datos.hora_fin ||
+      datos.hora_fin > datos.hora_inicio,
+    { path: ["hora_fin"], message: "El término debe ser posterior al inicio" }
+  )
+  .meta({ id: "ActividadActualizar" });
+
+export const FiltroActividadesAPI = z.object({
+  fecha: fecha.optional(),
+  tipo: TipoActividad.optional(),
+  estado: EstadoActividad.optional(),
+  q: z.string().trim().optional(),
+});
+
+export const RegistroParticipanteAPI = z
+  .object({ id_habitacion: idHabitacion })
+  .meta({ id: "RegistroParticipante" });
+
+export const AsistenciaItemAPI = z.object({
+  id_habitacion: idHabitacion,
+  asistencia: EstadoAsistencia,
+  num_equipo: z.number().int().min(1).max(4).nullable(),
+});
+
+export const AsistenciaAPI = z
+  .object({
+    asistencias: z.array(AsistenciaItemAPI).min(1),
+    observaciones: z.string().max(500).optional(),
+  })
+  .meta({ id: "Asistencia" });
+
+export const ListaActualizarAPI = z
+  .object({
+    observaciones: z.string().max(500).nullable().optional(),
+    firma_coordinador: z.boolean().optional(),
+  })
+  .meta({ id: "ListaActualizar" });
+
+export const ResultadosAPI = z
+  .object({
+    ganadores: z
+      .array(
+        z.object({
+          id_habitacion: idHabitacion,
+          posicion: z.number().int().min(1),
+          importe: importePremio,
+        })
+      )
+      .min(1, "Registra al menos un ganador"),
+  })
+  .refine(
+    (datos) => datos.ganadores.some((ganador) => ganador.posicion === 1),
+    "Registra el primer lugar: Administración solo recibe ese premio"
+  )
+  .meta({ id: "Resultados" });
+
+export const UsuarioCrearAPI = z
+  .object({ nombre: texto(100, "El nombre"), rol: RolUsuario })
+  .meta({ id: "UsuarioCrear" });
+
+export const UsuarioActualizarAPI = z
+  .object({
+    nombre: texto(100, "El nombre").optional(),
+    rol: RolUsuario.optional(),
+  })
+  .meta({ id: "UsuarioActualizar" });
+
+export const ErrorAPI = z
+  .object({
+    detail: z.union([
+      z.string(),
+      z.array(
+        z.object({
+          loc: z.array(z.union([z.string(), z.number()])),
+          msg: z.string(),
+          type: z.string(),
+        })
+      ),
+    ]),
+    codigo: CodigoRechazo.optional(),
+  })
+  .meta({ id: "Error", description: "Error con formato tipo FastAPI" });
+
 /* ───────── Tipos TypeScript de las tablas ───────── */
 export type RolUsuario = z.infer<typeof RolUsuario>;
 export type UsuarioTabla = z.infer<typeof UsuarioTabla>;
@@ -330,6 +569,26 @@ export type ActividadTabla = z.infer<typeof ActividadTabla>;
 export type ParticipanteTabla = z.infer<typeof ParticipanteTabla>;
 export type ResultadoTabla = z.infer<typeof ResultadoTabla>;
 export type ListaAsistenciaTabla = z.infer<typeof ListaAsistenciaTabla>;
+export type EnvioAdministracionTabla = z.infer<typeof EnvioAdministracionTabla>;
+
+/* Tipos de la API propia */
+export type UsuarioAPI = z.infer<typeof UsuarioAPI>;
+export type HuespedAPI = z.infer<typeof HuespedAPI>;
+export type ParticipanteAPI = z.infer<typeof ParticipanteAPI>;
+export type ListaAPI = z.infer<typeof ListaAPI>;
+export type ResultadoAPI = z.infer<typeof ResultadoAPI>;
+export type EnvioAPI = z.infer<typeof EnvioAPI>;
+export type ActividadAPI = z.infer<typeof ActividadAPI>;
+export type ActividadCrearAPI = z.infer<typeof ActividadCrearAPI>;
+export type ActividadActualizarAPI = z.infer<typeof ActividadActualizarAPI>;
+export type FiltroActividadesAPI = z.infer<typeof FiltroActividadesAPI>;
+export type RegistroParticipanteAPI = z.infer<typeof RegistroParticipanteAPI>;
+export type AsistenciaAPI = z.infer<typeof AsistenciaAPI>;
+export type ListaActualizarAPI = z.infer<typeof ListaActualizarAPI>;
+export type ResultadosAPI = z.infer<typeof ResultadosAPI>;
+export type UsuarioCrearAPI = z.infer<typeof UsuarioCrearAPI>;
+export type UsuarioActualizarAPI = z.infer<typeof UsuarioActualizarAPI>;
+export type ErrorAPI = z.infer<typeof ErrorAPI>;
 
 /* ───────── Tipos TypeScript ───────── */
 export type ActividadCrear = z.infer<typeof ActividadCrear>;

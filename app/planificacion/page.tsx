@@ -4,17 +4,50 @@ import { ESTADO_TONO, formatDate, useStore, type Actividad } from "@/lib/store";
 import { ActividadCrear } from "@/lib/schemas";
 import { Alert, Badge, Dialog, Icon, PageHead } from "@/components/ui";
 
+/** Siguiente fecha en formato local AAAA-MM-DD. */
+const fechaManana = () => {
+  const ahora = new Date();
+  ahora.setDate(ahora.getDate() + 1);
+  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+};
+
+type FormularioActividad = {
+  nombre: string;
+  tipo: Actividad["tipo"];
+  cupoMaximo: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  lugar: string;
+};
+
 /** Vista 1 · Planificación de actividades (SCA-1 Crear/Programar, SCA-2 Mostrar). */
 export default function Planificacion() {
   const { actividades } = useStore();
   const [open, setOpen] = useState(false);
+  const [formulario, setFormulario] = useState<FormularioActividad>({
+    nombre: "",
+    tipo: "Torneo",
+    cupoMaximo: "20",
+    fecha: "",
+    horaInicio: "17:00",
+    horaFin: "19:00",
+    lugar: "Alberca principal",
+  });
   return (
     <>
       <PageHead
         title="Planificación de actividades"
         sub="SCA-1 y SCA-2 · Solo el coordinador recreativo programa actividades."
       >
-        <button className="btn d" onClick={() => setOpen(true)}>
+        <button
+          className="btn d"
+          onClick={() => {
+            setFormulario((actual) => ({ ...actual, fecha: fechaManana() }));
+            setOpen(true);
+          }}
+        >
           <Icon icono="plus" />
           Crear actividad
         </button>
@@ -69,29 +102,36 @@ export default function Planificacion() {
           <span>Estados permitidos: Programada y Finalizada</span>
         </div>
       </div>
-      <Crear open={open} onClose={() => setOpen(false)} />
+      <Crear
+        open={open}
+        onClose={() => setOpen(false)}
+        formulario={formulario}
+        setFormulario={setFormulario}
+      />
     </>
   );
 }
 
-function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { actividades, add, toast } = useStore();
-  const [formulario, setFormulario] = useState({
-    nombre: "",
-    tipo: "Torneo" as Actividad["tipo"],
-    cupoMaximo: "20",
-    fecha: "2026-11-21",
-    horaInicio: "17:00",
-    horaFin: "19:00",
-    lugar: "Alberca principal",
-  });
+function Crear({
+  open,
+  onClose,
+  formulario,
+  setFormulario,
+}: {
+  open: boolean;
+  onClose: () => void;
+  formulario: FormularioActividad;
+  setFormulario: React.Dispatch<React.SetStateAction<FormularioActividad>>;
+}) {
+  const { actividades, crearActividad, toast } = useStore();
+  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const set =
     (campo: keyof typeof formulario) =>
     (evento: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setFormulario({ ...formulario, [campo]: evento.target.value });
 
-  function save() {
+  async function save() {
     const parsed = ActividadCrear.safeParse({
       nombre: formulario.nombre.trim(),
       tipo: formulario.tipo,
@@ -116,11 +156,22 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
       return setError(
         "Ya existe una actividad con el mismo nombre, fecha y horario."
       );
-    const id = add(parsed.data);
-    setError("");
-    setFormulario({ ...formulario, nombre: "" });
-    onClose();
-    toast("Actividad creada", `${id} quedó Programada.`);
+    setGuardando(true);
+    try {
+      const actividad = await crearActividad(parsed.data);
+      setError("");
+      setFormulario({ ...formulario, nombre: "" });
+      onClose();
+      toast("Actividad creada", `${actividad.id} quedó Programada.`);
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error
+          ? fallo.message
+          : "No se pudo crear la actividad."
+      );
+    } finally {
+      setGuardando(false);
+    }
   }
   return (
     <Dialog
@@ -216,8 +267,8 @@ function Crear({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button className="btn o" onClick={onClose}>
           Cancelar
         </button>
-        <button className="btn d" onClick={save}>
-          Crear actividad
+        <button className="btn d" onClick={save} disabled={guardando}>
+          {guardando ? "Creando…" : "Crear actividad"}
         </button>
       </div>
     </Dialog>

@@ -1,12 +1,15 @@
 "use client";
 import Link from "next/link";
-import { HOY, formatDate, useSel, useStore } from "@/lib/store";
+import { Suspense, useState } from "react";
+import { formatDate, hoyISO, useSel, useStore } from "@/lib/store";
 import { ActSelect, Alert, PageHead } from "@/components/ui";
 import Fr01 from "@/components/Fr01";
 
 /** Vista 3 · Preparar lista (SRA-1 Generar lista de participantes, formato FR01-01). */
-export default function PrepararLista() {
-  const { actividades, update, toast } = useStore();
+function Contenido() {
+  const { actividades, generarLista, toast } = useStore();
+  const [error, setError] = useState("");
+  const [generando, setGenerando] = useState(false);
   const lista = actividades.filter(
     (actividad) => actividad.estado === "Programada"
   );
@@ -20,7 +23,28 @@ export default function PrepararLista() {
       </>
     );
   }
-  const puedeGenerar = actividad.fecha <= HOY;
+  const puedeGenerar = actividad.fecha <= hoyISO();
+
+  const generar = async () => {
+    setGenerando(true);
+    try {
+      const folio = await generarLista(actividad.id);
+      setError("");
+      toast(
+        "Lista generada",
+        `${folio} de ${actividad.id} lista para tomar asistencia.`
+      );
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error
+          ? fallo.message
+          : "No fue posible generar la lista."
+      );
+    } finally {
+      setGenerando(false);
+    }
+  };
+
   return (
     <>
       <PageHead
@@ -29,22 +53,18 @@ export default function PrepararLista() {
       >
         <button
           className="btn d"
-          disabled={!puedeGenerar || actividad.listaGenerada}
-          onClick={() => {
-            update(actividad.id, (actual) => ({
-              ...actual,
-              listaGenerada: true,
-            }));
-            toast(
-              "Lista generada",
-              `FR01 de ${actividad.id} lista para tomar asistencia.`
-            );
-          }}
+          disabled={!puedeGenerar || actividad.listaGenerada || generando}
+          onClick={generar}
         >
-          Generar lista
+          {generando ? "Generando…" : "Generar lista"}
         </button>
       </PageHead>
       <ActSelect list={lista} value={actividad.id} onChange={setActividadId} />
+      {error && (
+        <Alert tono="destructive" titulo="No se puede generar la lista">
+          {error}
+        </Alert>
+      )}
       {actividad.listaGenerada ? (
         <Alert tono="success" titulo="Lista generada">
           {actividad.participantes.length} participantes confirmados. Continúa
@@ -71,5 +91,13 @@ export default function PrepararLista() {
         </div>
       )}
     </>
+  );
+}
+
+export default function PrepararLista() {
+  return (
+    <Suspense fallback={<div className="card empty">Cargando la lista…</div>}>
+      <Contenido />
+    </Suspense>
   );
 }
