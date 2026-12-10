@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -15,6 +16,13 @@ import {
 } from "@/lib/schemas";
 import { api, ErrorApi } from "@/lib/api/client";
 import {
+  estadoFechaServidor,
+  guardarFechaSistema,
+  hoyLocalISO,
+  leerEstadoFecha,
+  suscribirFechaSistema,
+} from "@/lib/fechas";
+import {
   aActividad,
   aParticipante,
   type Actividad,
@@ -23,12 +31,8 @@ import {
 
 export type { Actividad, Participante } from "@/lib/api/adapters";
 
-/** Fecha local en formato AAAA-MM-DD. */
-export const hoyISO = () => {
-  const ahora = new Date();
-  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-};
+/** Fecha real local en formato AAAA-MM-DD (no la fecha simulada). */
+export const hoyISO = hoyLocalISO;
 
 export const ESTADO_TONO = {
   Programada: "info",
@@ -54,6 +58,12 @@ type Ctx = {
   cargando: boolean;
   error: string | null;
   msg: { titulo: string; detalle: string } | null;
+  /** Fecha que la plataforma considera "hoy"; puede simularse desde el header. */
+  fechaSistema: string;
+  /** Fecha real del dispositivo, para volver a ella. */
+  hoyReal: string;
+  esFechaSimulada: boolean;
+  fijarFechaSistema: (fecha: string) => void;
   recargar: () => Promise<void>;
   crearActividad: (datos: ActividadCrear) => Promise<Actividad>;
   registrarParticipante: (
@@ -107,6 +117,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Ctx["msg"]>(null);
+  const {
+    fechaSistema,
+    hoyReal,
+    simulada: esFechaSimulada,
+  } = useSyncExternalStore(
+    suscribirFechaSistema,
+    leerEstadoFecha,
+    () => estadoFechaServidor
+  );
+
+  const fijarFechaSistema = useCallback((fecha: string) => {
+    guardarFechaSistema(fecha);
+  }, []);
 
   const toast = useCallback((titulo: string, detalle: string) => {
     setMsg({ titulo, detalle });
@@ -144,21 +167,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const crearActividad = useCallback(async (datos: ActividadCrear) => {
-    const respuesta = await api.actividades.crear({
-      nombre: datos.nombre,
-      tipo: datos.tipo,
-      fecha_actividad: datos.fecha,
-      hora_inicio: datos.horaInicio,
-      hora_fin: datos.horaFin,
-      lugar: datos.lugar,
-      cupo_maximo: datos.cupoMaximo,
-    });
-    const actividad = aActividad(respuesta);
-    setActividades((lista) => [actividad, ...lista]);
-    setError(null);
-    return actividad;
-  }, []);
+  const crearActividad = useCallback(
+    async (datos: ActividadCrear) => {
+      const respuesta = await api.actividades.crear(
+        {
+          nombre: datos.nombre,
+          tipo: datos.tipo,
+          fecha_actividad: datos.fecha,
+          hora_inicio: datos.horaInicio,
+          hora_fin: datos.horaFin,
+          lugar: datos.lugar,
+          cupo_maximo: datos.cupoMaximo,
+        },
+        fechaSistema
+      );
+      const actividad = aActividad(respuesta);
+      setActividades((lista) => [actividad, ...lista]);
+      setError(null);
+      return actividad;
+    },
+    [fechaSistema]
+  );
 
   const registrarParticipante = useCallback(
     async (actividadId: string, idHabitacion: string) => {
@@ -185,12 +214,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const generarLista = useCallback(
     async (actividadId: string) => {
-      const respuesta = await api.actividades.generarLista(actividadId);
+      const respuesta = await api.actividades.generarLista(
+        actividadId,
+        fechaSistema
+      );
       reemplazarActividad(aActividad(respuesta.actividad));
       setError(null);
       return respuesta.lista.folio;
     },
-    [reemplazarActividad]
+    [fechaSistema, reemplazarActividad]
   );
 
   const guardarObservaciones = useCallback(
@@ -301,30 +333,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [reemplazarActividad]
   );
 
-  const enviarAdministracion = useCallback(async (actividadId: string) => {
-    const respuesta = await api.actividades.enviarAdministracion(actividadId);
-    const acuse = respuesta.acuse;
-    setActividades((lista) =>
-      lista.map((actividad) =>
-        actividad.id === actividadId
-          ? {
-              ...actividad,
-              enviado: true,
-              acuse,
-              envio: {
-                folioOrigen: acuse.folio_origen,
-                estado: "enviado",
-                fechaHora: acuse.fecha_hora,
-                error: null,
+  const enviarAdministracion = useCallback(
+    async (actividadId: string) => {
+      const respuesta = await api.actividades.enviarAdministracion(
+        actividadId,
+        fechaSistema
+      );
+      const acuse = respuesta.acuse;
+      setActividades((lista) =>
+        lista.map((actividad) =>
+          actividad.id === actividadId
+            ? {
+                ...actividad,
+                enviado: true,
                 acuse,
-              },
-            }
-          : actividad
-      )
-    );
-    setError(null);
-    return acuse;
-  }, []);
+                envio: {
+                  folioOrigen: acuse.folio_origen,
+                  estado: "enviado",
+                  fechaHora: acuse.fecha_hora,
+                  error: null,
+                  acuse,
+                },
+              }
+            : actividad
+        )
+      );
+      setError(null);
+      return acuse;
+    },
+    [fechaSistema]
+  );
 
   return (
     <C.Provider
@@ -334,6 +372,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         cargando,
         error,
         msg,
+        fechaSistema,
+        hoyReal,
+        esFechaSimulada,
+        fijarFechaSistema,
         recargar,
         crearActividad,
         registrarParticipante,

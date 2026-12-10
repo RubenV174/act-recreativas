@@ -1,5 +1,11 @@
 import type { NextRequest } from "next/server";
-import { json, leerJson, manejar, validar } from "@/lib/api/http";
+import {
+  fechaSistemaDe,
+  json,
+  leerJson,
+  manejar,
+  validar,
+} from "@/lib/api/http";
 import { FiltroActividadesAPI, ActividadCrearAPI } from "@/lib/schemas";
 import { crearActividad, listarActividades } from "@/lib/db/consultas";
 
@@ -18,6 +24,6 @@ export const GET = manejar(async (request: NextRequest) => {
 /** POST /api/v1/actividades · SCA-1 (crear/programar actividad). */
 export const POST = manejar(async (request: Request) => {
   const datos = validar(ActividadCrearAPI, await leerJson(request));
-  const actividad = await crearActividad(datos);
+  const actividad = await crearActividad(datos, fechaSistemaDe(request));
   return json({ actividad }, 201);
 });

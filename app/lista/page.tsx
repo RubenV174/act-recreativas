@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { formatDate, hoyISO, useSel, useStore } from "@/lib/store";
+import { formatDate, useSel, useStore } from "@/lib/store";
 import { ActSelect, Alert, PageHead } from "@/components/ui";
 import Fr01 from "@/components/Fr01";
 
 /** Vista 3 · Preparar lista (SRA-1 Generar lista de participantes, formato FR01-01). */
 function Contenido() {
-  const { actividades, generarLista, toast } = useStore();
+  const { actividades, generarLista, toast, fechaSistema } = useStore();
   const [error, setError] = useState("");
   const [generando, setGenerando] = useState(false);
   const lista = actividades.filter(
@@ -23,7 +23,7 @@ function Contenido() {
       </>
     );
   }
-  const puedeGenerar = actividad.fecha <= hoyISO();
+  const puedeGenerar = actividad.fecha <= fechaSistema;
 
   const generar = async () => {
     setGenerando(true);

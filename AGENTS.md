@@ -72,6 +72,7 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 ## Limitaciones conocidas (demo)
 
 - `HOY = "2026-11-18"` y `REGISTRO_HUESPEDES` están fijos en `lib/store.tsx`; en producción vendrían de la fecha real y del microservicio de Recepción.
+- La fecha del sistema es simulable desde el selector del encabezado (`components/FechaSistema.tsx`). Se guarda en `localStorage` y viaja a la API en el encabezado `X-Fecha-Sistema`; sin encabezado (curl, smoke tests) se usa la fecha real.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.
 - SRA-5 arma y valida el contrato de Administración (`PremioAdministracion`) y valida el acuse (`AcuseAdministracion`). En modo real usa `ADMINISTRACION_API_URL` y autenticación Basic con `ADMINISTRACION_API_USER` y `ADMINISTRACION_API_PASS`; solo se envía el premio del 1.º lugar.
 - No hay tests configurados: verifica con `pnpm typecheck`, `pnpm lint` y una prueba manual del recorrido en el navegador.

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { Icon } from "./ui";
+import FechaSistema from "./FechaSistema";
 
 const NAV = [
   {
@@ -78,17 +79,20 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
       <main>
         <header>
-          <div>
+          <div className="crumb">
             Hotel Sierra Madre /{" "}
             <b>{actividadActual?.titulo ?? "Actividades recreativas"}</b>
           </div>
-          <button
-            className="btn g sm"
-            onClick={toggle}
-            aria-label="Cambiar tema"
-          >
-            <Icon icono={dark ? "sun" : "moon"} />
-          </button>
+          <div className="head-actions">
+            <FechaSistema />
+            <button
+              className="btn g sm"
+              onClick={toggle}
+              aria-label="Cambiar tema"
+            >
+              <Icon icono={dark ? "sun" : "moon"} />
+            </button>
+          </div>
         </header>
         <div className="content">
           <div className="wrap">{children}</div>

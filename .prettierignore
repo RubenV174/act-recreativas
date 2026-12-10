@@ -9,3 +9,4 @@ yarn.lock
 public
 *.tsbuildinfo
 next-env.d.ts
+drizzle/
