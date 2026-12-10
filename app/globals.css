@@ -242,6 +242,107 @@ header b {
   color: var(--foreground);
   font-weight: 500;
 }
+.crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+/* Sello de fecha de operación */
+.fecha-sistema {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fecha-etiqueta {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.fecha-campo {
+  height: 32px;
+  width: 136px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font: 500 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.fecha-sistema.simulada .fecha-campo {
+  border-color: var(--brand);
+  background: var(--brand-muted);
+  color: var(--brand-foreground);
+}
+.fecha-campo::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+.fecha-sistema.simulada .fecha-campo::-webkit-calendar-picker-indicator {
+  opacity: 0.85;
+}
+.fecha-insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  animation: fecha-aparece 0.16s ease-out;
+}
+.fecha-insignia i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--brand);
+}
+.fecha-reset {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--brand);
+  border-radius: 9999px;
+  background: none;
+  color: var(--brand-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.fecha-reset:hover {
+  background: var(--brand-muted);
+}
+@keyframes fecha-aparece {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fecha-insignia {
+    animation: none;
+  }
+}
+@media (max-width: 1000px) {
+  .fecha-etiqueta {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .fecha-insignia {
+    display: none;
+  }
+}
 .content {
   flex: 1;
   overflow: auto;

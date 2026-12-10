@@ -1,16 +1,9 @@
 "use client";
 import { useState } from "react";
 import { ESTADO_TONO, formatDate, useStore, type Actividad } from "@/lib/store";
+import { sumarDias } from "@/lib/fechas";
 import { ActividadCrear } from "@/lib/schemas";
 import { Alert, Badge, Dialog, Icon, PageHead } from "@/components/ui";
-
-/** Siguiente fecha en formato local AAAA-MM-DD. */
-const fechaManana = () => {
-  const ahora = new Date();
-  ahora.setDate(ahora.getDate() + 1);
-  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-};
 
 type FormularioActividad = {
   nombre: string;
@@ -24,7 +17,7 @@ type FormularioActividad = {
 
 /** Vista 1 · Planificación de actividades (SCA-1 Crear/Programar, SCA-2 Mostrar). */
 export default function Planificacion() {
-  const { actividades } = useStore();
+  const { actividades, fechaSistema } = useStore();
   const [open, setOpen] = useState(false);
   const [formulario, setFormulario] = useState<FormularioActividad>({
     nombre: "",
@@ -44,7 +37,10 @@ export default function Planificacion() {
         <button
           className="btn d"
           onClick={() => {
-            setFormulario((actual) => ({ ...actual, fecha: fechaManana() }));
+            setFormulario((actual) => ({
+              ...actual,
+              fecha: sumarDias(fechaSistema, 1),
+            }));
             setOpen(true);
           }}
         >

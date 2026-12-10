@@ -92,10 +92,14 @@ export const api = {
     obtener: async (id: string): Promise<ActividadAPI> =>
       (await pedir<{ actividad: ActividadAPI }>(`/actividades/${id}`))
         .actividad,
-    crear: async (datos: ActividadCrearAPI): Promise<ActividadAPI> =>
+    crear: async (
+      datos: ActividadCrearAPI,
+      fechaSistema: string
+    ): Promise<ActividadAPI> =>
       (
         await pedir<{ actividad: ActividadAPI }>("/actividades", {
           method: "POST",
+          headers: { "x-fecha-sistema": fechaSistema },
           body: JSON.stringify(datos),
         })
       ).actividad,
@@ -104,10 +108,13 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ id_habitacion: idHabitacion }),
       }),
-    generarLista: (id: string) =>
+    generarLista: (id: string, fechaSistema: string) =>
       pedir<{ lista: ListaAPI; actividad: ActividadAPI }>(
         `/actividades/${id}/lista`,
-        { method: "POST" }
+        {
+          method: "POST",
+          headers: { "x-fecha-sistema": fechaSistema },
+        }
       ),
     actualizarLista: (
       id: string,
@@ -134,10 +141,13 @@ export const api = {
         method: "PUT",
         body: JSON.stringify({ ganadores }),
       }),
-    enviarAdministracion: (id: string) =>
+    enviarAdministracion: (id: string, fechaSistema: string) =>
       pedir<{ envio: unknown; acuse: AcuseAdministracion }>(
         `/actividades/${id}/enviar-administracion`,
-        { method: "POST" }
+        {
+          method: "POST",
+          headers: { "x-fecha-sistema": fechaSistema },
+        }
       ),
     resultados: async (id: string): Promise<ResultadoAPI[]> =>
       (

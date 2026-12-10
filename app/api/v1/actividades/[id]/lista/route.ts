@@ -1,4 +1,5 @@
 import {
+  fechaSistemaDe,
   json,
   leerJson,
   manejar,
@@ -28,10 +29,10 @@ export const GET = manejar(
 
 /** POST /api/v1/actividades/{id}/lista · SRA-1 genera FR01-01 */
 export const POST = manejar(
-  async (_request: Request, { params }: ContextoRuta<{ id: string }>) => {
+  async (request: Request, { params }: ContextoRuta<{ id: string }>) => {
     const { id } = await params;
     validar(idActividad, id);
-    const lista = await generarLista(id);
+    const lista = await generarLista(id, fechaSistemaDe(request));
     return json({ lista, actividad: await exigirActividad(id) }, 201);
   }
 );

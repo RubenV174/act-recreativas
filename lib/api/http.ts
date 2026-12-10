@@ -2,8 +2,36 @@ import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError, type ZodType } from "zod";
 import { ApiError, detalleDeZod, errorDeValidacion } from "@/lib/api/errores";
+import { fecha } from "@/lib/schemas";
 
 export const PREFIJO = "/api/v1";
+
+/** Encabezado con la fecha que el cliente usa como "hoy" (solo demo). */
+export const FECHA_SISTEMA = "x-fecha-sistema";
+
+const hoyRealISO = () => {
+  const ahora = new Date();
+  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+};
+
+/**
+ * Fecha del sistema declarada por el cliente. Sin encabezado se usa la fecha
+ * real: los clientes externos (curl, smoke tests) no cambian de comportamiento.
+ */
+export function fechaSistemaDe(request: Request): string {
+  const valor = request.headers.get(FECHA_SISTEMA);
+  if (!valor) return hoyRealISO();
+  const resultado = fecha.safeParse(valor);
+  if (!resultado.success) {
+    throw new ApiError(
+      400,
+      "La fecha del sistema debe tener formato AAAA-MM-DD.",
+      "FECHA_INVALIDA"
+    );
+  }
+  return resultado.data;
+}
 
 export const json = (datos: unknown, status = 200) =>
   NextResponse.json(datos, { status });

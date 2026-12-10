@@ -13,7 +13,6 @@ import { ApiError, conflicto, noEncontrado } from "@/lib/api/errores";
 import {
   AcuseAdministracion,
   PremioAdministracion,
-  fechaHoraAhora,
   generarFolioOrigen,
   type ActividadAPI,
   type ActividadActualizarAPI,
@@ -275,7 +274,8 @@ const resolverResponsables = async (
 };
 
 export async function crearActividad(
-  datos: ActividadCrearAPI
+  datos: ActividadCrearAPI,
+  fechaSistema: string = hoyISO()
 ): Promise<ActividadAPI> {
   const { monitor, coordinador } = await resolverResponsables(
     datos.id_monitor,
@@ -292,7 +292,7 @@ export async function crearActividad(
       tipo: datos.tipo,
       cupoMaximo: datos.cupo_maximo,
       estado: "Programada",
-      fechaCreacion: hoyISO(),
+      fechaCreacion: fechaSistema,
       idMonitor: monitor.id,
       idCoordinador: coordinador.id,
     })
@@ -473,10 +473,13 @@ export async function eliminarParticipante(
 
 /* ───────── Lista FR01-01 ───────── */
 
-const folioDeActividad = (id: string) =>
-  `ACTR-${new Date().getFullYear()}-${id.slice(4).padStart(5, "0")}`;
+const folioDeActividad = (id: string, fechaSistema: string) =>
+  `ACTR-${fechaSistema.slice(0, 4)}-${id.slice(4).padStart(5, "0")}`;
 
-export async function generarLista(idActividad: string): Promise<ListaAPI> {
+export async function generarLista(
+  idActividad: string,
+  fechaSistema: string = hoyISO()
+): Promise<ListaAPI> {
   return db.transaction(async (tx) => {
     const [actividad] = await tx
       .select()
@@ -498,7 +501,7 @@ export async function generarLista(idActividad: string): Promise<ListaAPI> {
         .limit(1);
       return listaDTO(existente, responsable?.nombre ?? "Sin coordinador");
     }
-    if (actividad.fechaActividad > hoyISO()) {
+    if (actividad.fechaActividad > fechaSistema) {
       throw conflicto(
         `La lista se genera el día del evento (${actividad.fechaActividad}).`
       );
@@ -506,9 +509,9 @@ export async function generarLista(idActividad: string): Promise<ListaAPI> {
     const [fila] = await tx
       .insert(listasAsistencia)
       .values({
-        folio: folioDeActividad(idActividad),
+        folio: folioDeActividad(idActividad, fechaSistema),
         idActividad,
-        fechaGeneracion: hoyISO(),
+        fechaGeneracion: fechaSistema,
         horaGeneracion: new Date().toTimeString().slice(0, 8),
         idResponsable: actividad.idCoordinador,
         observaciones: null,
@@ -775,8 +778,15 @@ export type ResultadoEnvio = {
   status: 200 | 201;
 };
 
+/* Fecha simulada del sistema con la hora real en el offset de Administración. */
+const fechaHoraDeSistema = (fechaSistema: string) => {
+  const ahora = new Date(Date.now() - 7 * 60 * 60_000);
+  return `${fechaSistema}T${ahora.toISOString().slice(11, 19)}-07:00`;
+};
+
 export async function enviarAdministracion(
-  idActividad: string
+  idActividad: string,
+  fechaSistema: string = hoyISO()
 ): Promise<ResultadoEnvio> {
   const actividad = await exigirActividad(idActividad);
   if (actividad.tipo !== "Torneo") {
@@ -831,7 +841,7 @@ export async function enviarAdministracion(
       nombre_participante: primerLugar.nombre,
       tipo_concurso: actividad.tipo,
       posicion: primerLugar.posicion,
-      fecha_hora: fechaHoraAhora(),
+      fecha_hora: fechaHoraDeSistema(fechaSistema),
       folio_origen: generarFolioOrigen(idActividad),
       importe: primerLugar.importe,
     });

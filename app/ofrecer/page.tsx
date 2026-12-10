@@ -1,6 +1,6 @@
 "use client";
 import { Suspense, useState } from "react";
-import { formatDate, free, hoyISO, useStore } from "@/lib/store";
+import { formatDate, free, useStore } from "@/lib/store";
 import { Alert, Badge, Dialog, PageHead } from "@/components/ui";
 import { idHabitacion as esquemaHabitacion } from "@/lib/schemas";
 import { ErrorApi } from "@/lib/api/client";
@@ -11,17 +11,16 @@ type Respuesta =
 
 /** Vista 2 · Ofrecer actividades (SRS-1 Consultar, SRS-2 Seleccionar, SRS-3 a SRS-6). */
 function Contenido() {
-  const { actividades, registrarParticipante } = useStore();
+  const { actividades, registrarParticipante, fechaSistema } = useStore();
   const [tipo, setTipo] = useState("Todos");
   const [registrarId, setRegistrarId] = useState<string | null>(null);
   const [habitacion, setHabitacion] = useState("");
   const [respuesta, setRespuesta] = useState<Respuesta | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const hoy = hoyISO();
   const disponibles = actividades.filter(
     (actividad) =>
       actividad.estado === "Programada" &&
-      actividad.fecha >= hoy &&
+      actividad.fecha >= fechaSistema &&
       (tipo === "Todos" || actividad.tipo === tipo)
   );
   const seleccionada = actividades.find(
