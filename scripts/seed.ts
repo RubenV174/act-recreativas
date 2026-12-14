@@ -1,3 +1,14 @@
+/**
+ * Seed de datos de la web (actividades, participantes, listas, resultados…).
+ *
+ * Las estancias de huéspedes ya NO se siembran aquí: E01 es el dueño de
+ * `huesped_estancia`. Ejecuta primero, en el repo E01:
+ *
+ *     uv run python scripts/seed_huespedes.py
+ *
+ * Los participantes guardan un snapshot del nombre, pero en Fase 0 la FK a
+ * `huesped_estancia` sigue vigente; por eso el seed de E01 debe correr antes.
+ */
 import { config } from "dotenv";
 import { sql } from "drizzle-orm";
 import {
@@ -189,7 +200,6 @@ async function main() {
   const {
     actividades,
     enviosAdministracion,
-    huespedEstancia,
     listasAsistencia,
     participantes,
     resultados,
@@ -215,18 +225,7 @@ async function main() {
     usuariosBase.find((usuario) => usuario.rol === "Monitor") ??
     usuariosBase[0];
 
-  /* Estancias compartidas con E01 */
-  for (const [numeroHabitacion, nombreHuesped] of HUESPEDES) {
-    await db
-      .insert(huespedEstancia)
-      .values({
-        numeroHabitacion,
-        nombreHuesped,
-        fechaEntrada: DIAS(-2),
-        fechaSalida: DIAS(5),
-      })
-      .onConflictDoNothing();
-  }
+  /* Las estancias las siembra E01 (scripts/seed_huespedes.py). */
 
   for (const actividad of ACTIVIDADES) {
     await db
@@ -347,7 +346,6 @@ async function main() {
   const resumen = await db.execute(
     sql`select
       (select count(*) from usuarios) as usuarios,
-      (select count(*) from huesped_estancia) as huespedes,
       (select count(*) from actividades) as actividades,
       (select count(*) from participantes) as participantes,
       (select count(*) from resultados) as resultados,
