@@ -66,7 +66,7 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 - `Actividad`: `id` (`ACT-###`), `nombre`, `tipo` (`Torneo` | `Recreativa`), `fecha` (`AAAA-MM-DD`), `horaInicio`/`horaFin` (`HH:MM`), `lugar`, `cupoMaximo`, `recursos`, `estado` (`Programada` | `Finalizada`), `listaGenerada`, `participantes`, `observaciones`, `resultados`, `enviado`.
 - `Participante`: `idHabitacion` (`HAB-###`), `nombre`, `equipo` (`N/A` | `1`–`4`), `asistencia`, `posicion`.
-- Tabla `huesped_estancia`: datos de la estancia que expone la API de Recepción: `numero_habitacion` (`HAB-###`), `nombre_huesped`, `fecha_entrada`, `fecha_salida`.
+- Estancias: datos propiedad de **E01** (`HuespedAPI`); la web no tiene tabla ni FKs de huéspedes. `participantes` y `envios_administracion` guardan snapshots validados al escribir.
 - En Zod la asistencia usa `Pendiente` | `Asistió` | `No asistió`; el store la guarda como `boolean | null`. Convierte con `asistenciaDesdeBool` / `asistenciaABool`.
 - Los códigos de requisito (`SCA-*`, `SRS-*`, `SRA-*`, `FR01-01`, `R01`, `R02`, `YA_REGISTRADO`) vienen de la especificación del sistema: consérvalos en nombres, comentarios, textos y mensajes.
 
@@ -83,7 +83,7 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 ## Limitaciones conocidas (demo)
 
-- Las estancias de huéspedes son propiedad de **E01** y se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web ya no lee `huesped_estancia` para validar registros; solo guarda el snapshot del nombre en `participantes`.
+- Las estancias de huéspedes son propiedad de **E01** y se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web no tiene tabla ni FKs de huéspedes; `participantes` y `envios_administracion` guardan el snapshot validado al escribir.
 - E01 está en Render free y puede tardar en despertar; la resiliencia (timeout, reintentos, degradación) llega en la Fase 5. Si E01 no responde, el BFF devuelve 503 con un mensaje controlado.
 - La fecha del sistema es simulable desde el selector del encabezado (`components/FechaSistema.tsx`). Se guarda en `localStorage` y viaja a la API en el encabezado `X-Fecha-Sistema`; sin encabezado (curl, smoke tests) se usa la fecha real.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.

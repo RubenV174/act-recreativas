@@ -1,13 +1,13 @@
 /**
  * Seed de datos de la web (actividades, participantes, listas, resultados…).
  *
- * Las estancias de huéspedes ya NO se siembran aquí: E01 es el dueño de
- * `huesped_estancia`. Ejecuta primero, en el repo E01:
+ * Las estancias de huéspedes son propiedad de E01 y no viven en la base de la
+ * web. Los participantes guardan un snapshot del nombre y la habitación; la
+ * validación de la estancia se hace por HTTP al registrar.
+ *
+ * Si quieres datos de estancias para probar la integración, ejecuta en E01:
  *
  *     uv run python scripts/seed_huespedes.py
- *
- * Los participantes guardan un snapshot del nombre, pero en Fase 0 la FK a
- * `huesped_estancia` sigue vigente; por eso el seed de E01 debe correr antes.
  */
 import { config } from "dotenv";
 import { sql } from "drizzle-orm";
@@ -225,7 +225,7 @@ async function main() {
     usuariosBase.find((usuario) => usuario.rol === "Monitor") ??
     usuariosBase[0];
 
-  /* Las estancias las siembra E01 (scripts/seed_huespedes.py). */
+  /* Las estancias viven en E01; aquí solo se guardan snapshots. */
 
   for (const actividad of ACTIVIDADES) {
     await db
