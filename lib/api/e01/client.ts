@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "./schema";
+import { fetchResilienteE01 } from "./resilience";
 
 /**
  * Cliente HTTP tipado contra el contrato vendorizado de E01.
@@ -41,6 +42,7 @@ export function crearClienteE01(opciones: OpcionesClienteE01 = {}) {
 
   const cliente = createClient<paths>({
     baseUrl: normalizarBaseUrl(baseUrl),
+    fetch: fetchResilienteE01,
   });
 
   const autorizacion: Middleware = {

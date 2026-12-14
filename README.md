@@ -52,6 +52,22 @@ Cada servicio tiene su propia base en Neon:
 La web no tiene tabla ni FKs de huéspedes. El registro valida la estancia contra
 E01 por HTTP y guarda un snapshot en `participantes`.
 
+## Operación SOA (Fase 5)
+
+- `E01_API_TIMEOUT_MS`: timeout por intento (25 segundos por defecto).
+- `E01_API_RETRIES`: reintentos adicionales para solicitudes GET (2 por defecto).
+- `E01_CIRCUIT_BREAKER_THRESHOLD`: fallos consecutivos antes de abrir el circuito.
+- `E01_CIRCUIT_BREAKER_COOLDOWN_MS`: tiempo de enfriamiento del circuito.
+- `X-Request-Id`: se propaga entre la API web y E01 y se devuelve en las respuestas.
+
+Si E01 no responde, el BFF devuelve `503` con `codigo: E01_NO_DISPONIBLE`.
+
+La autenticación de usuario puede habilitarse con `WEB_API_AUTH_ENABLED=true`.
+El login se realiza mediante `POST /api/v1/auth/login` con `usuario` y
+`password`; las solicitudes posteriores usan `Authorization: Bearer <token>`.
+Las variables requeridas son `WEB_API_AUTH_TOKEN`, `WEB_API_AUTH_ROLE`,
+`WEB_API_LOGIN_USER` y `WEB_API_LOGIN_PASSWORD`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

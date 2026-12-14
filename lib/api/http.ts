@@ -3,6 +3,10 @@ import { unstable_rethrow } from "next/navigation";
 import { ZodError, type ZodType } from "zod";
 import { ApiError, detalleDeZod, errorDeValidacion } from "@/lib/api/errores";
 import { fecha } from "@/lib/schemas";
+import {
+  ejecutarConRequestContext,
+  requestIdActual,
+} from "@/lib/api/request-context";
 
 export const PREFIJO = "/api/v1";
 
@@ -115,11 +119,45 @@ export function manejar<A extends unknown[]>(
   handler: (...args: A) => Promise<Response>
 ) {
   return async (...args: A): Promise<Response> => {
+    const request = args.find(
+      (argumento): argumento is Request =>
+        typeof argumento === "object" &&
+        argumento !== null &&
+        "headers" in argumento &&
+        typeof (argumento as Request).headers === "object"
+    );
+    const requestId =
+      request?.headers.get("x-request-id")?.trim() || requestIdActual();
+
     try {
-      return await handler(...args);
+      const inicio = Date.now();
+      const respuesta = await ejecutarConRequestContext(requestId, () =>
+        handler(...args)
+      );
+      respuesta.headers.set("X-Request-Id", requestId);
+      console.info(
+        JSON.stringify({
+          event: "http_request",
+          request_id: requestId,
+          method: request?.method,
+          status: respuesta.status,
+          duration_ms: Date.now() - inicio,
+        })
+      );
+      return respuesta;
     } catch (error) {
       unstable_rethrow(error);
-      return respuestaDeError(error);
+      const respuesta = respuestaDeError(error);
+      respuesta.headers.set("X-Request-Id", requestId);
+      console.error(
+        JSON.stringify({
+          event: "http_error",
+          request_id: requestId,
+          method: request?.method,
+          status: respuesta.status,
+        })
+      );
+      return respuesta;
     }
   };
 }
