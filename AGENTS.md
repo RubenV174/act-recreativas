@@ -32,6 +32,8 @@ pnpm format     # Prettier sobre todo el repo
 pnpm openapi:generate  # regenera el cliente TS desde contracts/openapi.json
 pnpm openapi:check     # verifica que el cliente generado esté actualizado
 pnpm contract:check    # compara la copia local con /openapi.json de E01
+pnpm db:generate       # genera una migración Drizzle desde lib/db/schema.ts
+pnpm db:migrate        # aplica migraciones con DATABASE_URL_UNPOOLED
 ```
 
 Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm lint`.
@@ -83,7 +85,8 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 ## Limitaciones conocidas (demo)
 
-- Las estancias de huéspedes son propiedad de **E01** y se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web no tiene tabla ni FKs de huéspedes; `participantes` y `envios_administracion` guardan el snapshot validado al escribir.
+- Las estancias de huéspedes son propiedad de **E01** y viven en la base `act_rec_huespedes`; la web usa `act_recreativas`. Se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web no tiene tabla ni FKs de huéspedes; `participantes` y `envios_administracion` guardan el snapshot validado al escribir.
+- En Neon, `DATABASE_URL` es la cadena *pooled* para la app y `DATABASE_URL_UNPOOLED` la directa para `pnpm db:migrate`; no ejecutes migraciones por la conexión pooled.
 - E01 está en Render free y puede tardar en despertar; la resiliencia (timeout, reintentos, degradación) llega en la Fase 5. Si E01 no responde, el BFF devuelve 503 con un mensaje controlado.
 - La fecha del sistema es simulable desde el selector del encabezado (`components/FechaSistema.tsx`). Se guarda en `localStorage` y viaja a la API en el encabezado `X-Fecha-Sistema`; sin encabezado (curl, smoke tests) se usa la fecha real.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.

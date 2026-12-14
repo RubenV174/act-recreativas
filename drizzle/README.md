@@ -1,7 +1,8 @@
 # Migraciones Drizzle de la web
 
-La base de la web es propiedad de este repo. `huesped_estancia` es propiedad de
-E01 y, desde la Fase 3, ya no forma parte del esquema de la web.
+La base `act_recreativas` es propiedad de este repo. `huesped_estancia` es
+propiedad de E01 y vive en la base `act_rec_huespedes`; desde la Fase 4 la web no
+tiene tabla ni FKs de huéspedes.
 
 ## Comandos
 
@@ -11,6 +12,9 @@ pnpm db:migrate    # aplica las migraciones pendientes
 pnpm db:seed       # datos de demo (sin estancias; esas viven en E01)
 ```
 
+En Neon, `pnpm db:migrate` usa `DATABASE_URL_UNPOOLED` (conexión directa); la
+aplicación usa `DATABASE_URL` (pooled).
+
 ## Migración 0002: quitar `huesped_estancia`
 
 `0002_glorious_goblin_queen.sql` elimina la tabla y las dos FKs:
@@ -18,10 +22,10 @@ pnpm db:seed       # datos de demo (sin estancias; esas viven en E01)
 - `participantes.id_habitacion`
 - `envios_administracion.numero_habitacion`
 
-**No la apliques contra una base compartida con E01.** Mientras E01 siga
-leyendo `huesped_estancia` en la misma base (antes de la Fase 4), la web puede
-desplegarse sin aplicarla: el código ya no consulta la tabla. Aplícala cuando la
-base sea exclusiva de la web o después de migrar los datos a la base de E01.
+Se aplicó a `act_recreativas` **después** de copiar las 26 estancias a
+`act_rec_huespedes` con `E01-ActRecreativas/scripts/migrate_huespedes.py`. Si
+alguna vez hay que repetir el proceso sobre una base compartida, primero migra
+los datos y luego aplica esta migración.
 
 ## Rollback
 

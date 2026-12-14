@@ -36,6 +36,22 @@ llega al cliente. Para desarrollo local, E01 debe estar disponible en
 `E01_API_URL` (por ejemplo `http://127.0.0.1:8000`) y compartir el mismo
 `E01_API_TOKEN` que la web.
 
+## Base de datos
+
+Cada servicio tiene su propia base en Neon:
+
+| Base | Dueño | Contenido |
+|---|---|---|
+| `act_recreativas` | web | actividades, participantes, listas, resultados y envíos |
+| `act_rec_huespedes` | E01 | `huesped_estancia` |
+
+- `DATABASE_URL`: conexión **pooled** (`-pooler`) para la aplicación en Vercel.
+- `DATABASE_URL_UNPOOLED`: conexión directa para migraciones (`pnpm db:migrate`).
+- `pnpm db:generate` genera migraciones desde `lib/db/schema.ts`.
+
+La web no tiene tabla ni FKs de huéspedes. El registro valida la estancia contra
+E01 por HTTP y guarda un snapshot en `participantes`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
