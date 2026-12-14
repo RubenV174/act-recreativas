@@ -376,7 +376,7 @@ export const documentoOpenAPI = createDocument({
     "/api/v1/huespedes": {
       get: {
         tags: ["Huéspedes"],
-        summary: "Listar estancias (E01)",
+        summary: "Listar estancias (proxy E01)",
         requestParams: {
           query: z.object({ q: z.string().optional() }),
         },
@@ -388,7 +388,7 @@ export const documentoOpenAPI = createDocument({
     "/api/v1/huespedes/{habitacion}": {
       get: {
         tags: ["Huéspedes"],
-        summary: "Consultar una estancia",
+        summary: "Consultar una estancia (proxy E01)",
         requestParams: { path: parametroHuesped },
         responses: {
           "200": respuesta("Estancia encontrada", RespuestaHuesped),

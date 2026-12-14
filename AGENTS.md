@@ -29,6 +29,11 @@ pnpm start      # servir el build
 pnpm lint       # ESLint
 pnpm typecheck  # tsc --noEmit
 pnpm format     # Prettier sobre todo el repo
+pnpm openapi:generate  # regenera el cliente TS desde contracts/openapi.json
+pnpm openapi:check     # verifica que el cliente generado esté actualizado
+pnpm contract:check    # compara la copia local con /openapi.json de E01
+pnpm db:generate       # genera una migración Drizzle desde lib/db/schema.ts
+pnpm db:migrate        # aplica migraciones con DATABASE_URL_UNPOOLED
 ```
 
 Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm lint`.
@@ -48,13 +53,22 @@ Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm l
 - `lib/store.tsx` — estado global en memoria (React Context) y datos de demo.
 - `lib/schemas.ts` — esquemas Zod y tipos inferidos; **fuente de verdad** de los contratos.
 
+### Contrato con E01
+
+- `contracts/openapi.json` — copia vendorizada del contrato de E01 (no editar a mano).
+- `lib/api/e01/schema.ts` — tipos generados con `openapi-typescript` (no editar a mano).
+- `lib/api/e01/client.ts` — cliente tipado `openapi-fetch`; solo se usa en el servidor.
+- `contracts/README.md` — flujo de actualización, drift y comandos.
+
+El build de la web usa solo la copia local; no descarga el contrato en build time.
+
 El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 ## Modelo de dominio
 
 - `Actividad`: `id` (`ACT-###`), `nombre`, `tipo` (`Torneo` | `Recreativa`), `fecha` (`AAAA-MM-DD`), `horaInicio`/`horaFin` (`HH:MM`), `lugar`, `cupoMaximo`, `recursos`, `estado` (`Programada` | `Finalizada`), `listaGenerada`, `participantes`, `observaciones`, `resultados`, `enviado`.
 - `Participante`: `idHabitacion` (`HAB-###`), `nombre`, `equipo` (`N/A` | `1`–`4`), `asistencia`, `posicion`.
-- Tabla `huesped_estancia`: datos de la estancia que expone la API de Recepción: `numero_habitacion` (`HAB-###`), `nombre_huesped`, `fecha_entrada`, `fecha_salida`.
+- Estancias: datos propiedad de **E01** (`HuespedAPI`); la web no tiene tabla ni FKs de huéspedes. `participantes` y `envios_administracion` guardan snapshots validados al escribir.
 - En Zod la asistencia usa `Pendiente` | `Asistió` | `No asistió`; el store la guarda como `boolean | null`. Convierte con `asistenciaDesdeBool` / `asistenciaABool`.
 - Los códigos de requisito (`SCA-*`, `SRS-*`, `SRA-*`, `FR01-01`, `R01`, `R02`, `YA_REGISTRADO`) vienen de la especificación del sistema: consérvalos en nombres, comentarios, textos y mensajes.
 
@@ -71,7 +85,9 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 ## Limitaciones conocidas (demo)
 
-- `HOY = "2026-11-18"` y `REGISTRO_HUESPEDES` están fijos en `lib/store.tsx`; en producción vendrían de la fecha real y del microservicio de Recepción.
+- Las estancias de huéspedes son propiedad de **E01** y viven en la base `act_rec_huespedes`; la web usa `act_recreativas`. Se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web no tiene tabla ni FKs de huéspedes; `participantes` y `envios_administracion` guardan el snapshot validado al escribir.
+- En Neon, `DATABASE_URL` es la cadena *pooled* para la app y `DATABASE_URL_UNPOOLED` la directa para `pnpm db:migrate`; no ejecutes migraciones por la conexión pooled.
+- E01 está en Render free y puede tardar en despertar; la resiliencia (timeout, reintentos, degradación) llega en la Fase 5. Si E01 no responde, el BFF devuelve 503 con un mensaje controlado.
 - La fecha del sistema es simulable desde el selector del encabezado (`components/FechaSistema.tsx`). Se guarda en `localStorage` y viaja a la API en el encabezado `X-Fecha-Sistema`; sin encabezado (curl, smoke tests) se usa la fecha real.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.
 - SRA-5 arma y valida el contrato de Administración (`PremioAdministracion`) y valida el acuse (`AcuseAdministracion`). En modo real usa `ADMINISTRACION_API_URL` y autenticación Basic con `ADMINISTRACION_API_USER` y `ADMINISTRACION_API_PASS`; solo se envía el premio del 1.º lugar.

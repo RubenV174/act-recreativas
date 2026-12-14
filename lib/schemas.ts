@@ -5,7 +5,7 @@ import { z } from "zod";
 export const numeroHabitacion = z
   .string()
   .regex(/^HAB-\d{3}$/, "Formato esperado: HAB-204");
-/* FK de participantes y resultados hacia huesped_estancia.numero_habitacion. */
+/* Habitación de la estancia (HAB-###); se valida contra E01 al registrar. */
 export const idHabitacion = numeroHabitacion;
 /* Código de la actividad: ACT-014. La secuencia no tiene límite artificial. */
 export const idActividad = z
@@ -56,20 +56,6 @@ export const UsuarioTabla = z.object({
   rol: RolUsuario, // VARCHAR(30)
 });
 
-/* huesped_estancia · PK numero_habitacion
- * Datos que expone la API de estancias de Recepción. */
-export const HuespedEstanciaTabla = z
-  .object({
-    numero_habitacion: numeroHabitacion, // PK; VARCHAR(10)
-    nombre_huesped: texto(150, "El nombre del huésped"), // VARCHAR(150)
-    fecha_entrada: fecha, // DATE
-    fecha_salida: fecha, // DATE
-  })
-  .refine((estancia) => estancia.fecha_salida >= estancia.fecha_entrada, {
-    path: ["fecha_salida"],
-    message: "La salida no puede ser anterior a la entrada",
-  });
-
 /* actividades · PK id · FK id_monitor → usuarios.id, id_coordinador → usuarios.id */
 export const ActividadTabla = z
   .object({
@@ -99,7 +85,7 @@ export const ActividadTabla = z
 export const ParticipanteTabla = z.object({
   id: idTabla, // PK
   id_actividad: idActividad, // FK → actividades.id
-  id_habitacion: idHabitacion, // FK → huesped_estancia.numero_habitacion
+  id_habitacion: idHabitacion, // snapshot validado contra E01; sin FK local
   nombre: texto(150, "El nombre"), // VARCHAR(150)
   asistencia: EstadoAsistencia, // VARCHAR(12)
   num_equipo: z.number().int().min(1).max(4).nullable(), // INTEGER; null = N/A
@@ -110,7 +96,7 @@ export const ParticipanteTabla = z.object({
 export const ResultadoTabla = z.object({
   id: idTabla, // PK
   id_actividad: idActividad, // FK → actividades.id
-  id_habitacion: idHabitacion, // FK → huesped_estancia.numero_habitacion
+  id_habitacion: idHabitacion, // snapshot validado contra E01; sin FK local
   posicion: z.number().int().min(1, "La posición inicia en 1"), // INTEGER
   importe: z.string().regex(/^\d+\.\d{2}$/, "Importe con dos decimales"), // NUMERIC(10,2)
 });
@@ -564,7 +550,6 @@ export const ErrorAPI = z
 /* ───────── Tipos TypeScript de las tablas ───────── */
 export type RolUsuario = z.infer<typeof RolUsuario>;
 export type UsuarioTabla = z.infer<typeof UsuarioTabla>;
-export type HuespedEstanciaTabla = z.infer<typeof HuespedEstanciaTabla>;
 export type ActividadTabla = z.infer<typeof ActividadTabla>;
 export type ParticipanteTabla = z.infer<typeof ParticipanteTabla>;
 export type ResultadoTabla = z.infer<typeof ResultadoTabla>;

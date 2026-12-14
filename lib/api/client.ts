@@ -156,6 +156,8 @@ export const api = {
         )
       ).resultados,
   },
+  // El navegador no llama a E01 directamente: este método usa el BFF de la
+  // web, que consulta E01 en el servidor y mantiene E01_API_TOKEN privado.
   huespedes: {
     listar: async (): Promise<HuespedAPI[]> =>
       (await pedir<{ huespedes: HuespedAPI[] }>("/huespedes")).huespedes,

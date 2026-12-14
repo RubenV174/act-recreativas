@@ -40,23 +40,6 @@ export const usuarios = pgTable(
   ]
 );
 
-/** Tabla compartida con E01; E01 es el único que la escribe en producción. */
-export const huespedEstancia = pgTable(
-  "huesped_estancia",
-  {
-    numeroHabitacion: varchar("numero_habitacion", { length: 10 }).primaryKey(),
-    nombreHuesped: varchar("nombre_huesped", { length: 150 }).notNull(),
-    fechaEntrada: date("fecha_entrada", { mode: "string" }).notNull(),
-    fechaSalida: date("fecha_salida", { mode: "string" }).notNull(),
-  },
-  (tabla) => [
-    check(
-      "huesped_estancia_fechas_check",
-      sql`${tabla.fechaSalida} >= ${tabla.fechaEntrada}`
-    ),
-  ]
-);
-
 export const actividades = pgTable(
   "actividades",
   {
@@ -110,9 +93,7 @@ export const participantes = pgTable(
     idActividad: varchar("id_actividad", { length: 10 })
       .notNull()
       .references(() => actividades.id, { onDelete: "cascade" }),
-    idHabitacion: varchar("id_habitacion", { length: 10 })
-      .notNull()
-      .references(() => huespedEstancia.numeroHabitacion),
+    idHabitacion: varchar("id_habitacion", { length: 10 }).notNull(),
     nombre: varchar("nombre", { length: 150 }).notNull(),
     asistencia: varchar("asistencia", { length: 12 })
       .notNull()
@@ -194,9 +175,7 @@ export const enviosAdministracion = pgTable(
       .notNull()
       .references(() => actividades.id, { onDelete: "cascade" }),
     folioOrigen: varchar("folio_origen", { length: 20 }).notNull().unique(),
-    numeroHabitacion: varchar("numero_habitacion", { length: 10 })
-      .notNull()
-      .references(() => huespedEstancia.numeroHabitacion),
+    numeroHabitacion: varchar("numero_habitacion", { length: 10 }).notNull(),
     nombreParticipante: varchar("nombre_participante", {
       length: 150,
     }).notNull(),

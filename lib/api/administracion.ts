@@ -34,7 +34,8 @@ const acuseSimulado = (
  *
  * - `ADMINISTRACION_MODO=simulado` (o sin URL) genera el acuse localmente.
  * - En modo real envía el premio a Administración con autenticación Basic.
- *   Acepta `ADMIN_API_*` y los nombres anteriores `ADMINISTRACION_API_*`.
+ *   Los nombres canónicos son `ADMINISTRACION_*`; se mantiene el fallback
+ *   temporal `ADMIN_API_*`.
  * - Cualquier falla se convierte en ApiError para que el route handler la
  *   traduzca a 502/503 y el envío quede registrado como error.
  */
@@ -44,17 +45,17 @@ export async function enviarPremioExterno(
 ): Promise<ResultadoAdministracion> {
   const modo = process.env.ADMINISTRACION_MODO ?? "simulado";
   const urlBase =
-    process.env.ADMIN_API_URL ?? process.env.ADMINISTRACION_API_URL;
+    process.env.ADMINISTRACION_API_URL ?? process.env.ADMIN_API_URL;
   const usuario =
-    process.env.ADMIN_API_USER ?? process.env.ADMINISTRACION_API_USER;
+    process.env.ADMINISTRACION_API_USER ?? process.env.ADMIN_API_USER;
   const contrasena =
-    process.env.ADMIN_API_PASS ?? process.env.ADMINISTRACION_API_PASS;
+    process.env.ADMINISTRACION_API_PASS ?? process.env.ADMIN_API_PASS;
 
   if (modo === "simulado" || !urlBase) {
     if (modo !== "simulado") {
       throw new ApiError(
         503,
-        "Falta configurar ADMIN_API_URL para el modo real.",
+        "Falta configurar ADMINISTRACION_API_URL para el modo real.",
         "ADMINISTRACION_NO_CONFIGURADA"
       );
     }
@@ -64,7 +65,7 @@ export async function enviarPremioExterno(
   if (!usuario || !contrasena) {
     throw new ApiError(
       503,
-      "Faltan configurar ADMIN_API_USER y ADMIN_API_PASS para el modo real.",
+      "Faltan configurar ADMINISTRACION_API_USER y ADMINISTRACION_API_PASS para el modo real.",
       "ADMINISTRACION_NO_CONFIGURADA"
     );
   }
@@ -75,7 +76,7 @@ export async function enviarPremioExterno(
   } catch {
     throw new ApiError(
       503,
-      "ADMIN_API_URL debe ser una URL base válida.",
+      "ADMINISTRACION_API_URL debe ser una URL base válida.",
       "ADMINISTRACION_NO_CONFIGURADA"
     );
   }

@@ -1,3 +1,14 @@
+/**
+ * Seed de datos de la web (actividades, participantes, listas, resultados…).
+ *
+ * Las estancias de huéspedes son propiedad de E01 y no viven en la base de la
+ * web. Los participantes guardan un snapshot del nombre y la habitación; la
+ * validación de la estancia se hace por HTTP al registrar.
+ *
+ * Si quieres datos de estancias para probar la integración, ejecuta en E01:
+ *
+ *     uv run python scripts/seed_huespedes.py
+ */
 import { config } from "dotenv";
 import { sql } from "drizzle-orm";
 import {
@@ -189,7 +200,6 @@ async function main() {
   const {
     actividades,
     enviosAdministracion,
-    huespedEstancia,
     listasAsistencia,
     participantes,
     resultados,
@@ -215,18 +225,7 @@ async function main() {
     usuariosBase.find((usuario) => usuario.rol === "Monitor") ??
     usuariosBase[0];
 
-  /* Estancias compartidas con E01 */
-  for (const [numeroHabitacion, nombreHuesped] of HUESPEDES) {
-    await db
-      .insert(huespedEstancia)
-      .values({
-        numeroHabitacion,
-        nombreHuesped,
-        fechaEntrada: DIAS(-2),
-        fechaSalida: DIAS(5),
-      })
-      .onConflictDoNothing();
-  }
+  /* Las estancias viven en E01; aquí solo se guardan snapshots. */
 
   for (const actividad of ACTIVIDADES) {
     await db
@@ -347,7 +346,6 @@ async function main() {
   const resumen = await db.execute(
     sql`select
       (select count(*) from usuarios) as usuarios,
-      (select count(*) from huesped_estancia) as huespedes,
       (select count(*) from actividades) as actividades,
       (select count(*) from participantes) as participantes,
       (select count(*) from resultados) as resultados,
