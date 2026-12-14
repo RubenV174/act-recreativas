@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import {
   actividades,
   enviosAdministracion,
-  huespedEstancia,
   listasAsistencia,
   participantes,
   resultados,
@@ -27,6 +26,7 @@ import {
   type UsuarioCrearAPI,
 } from "@/lib/schemas";
 import { enviarPremioExterno } from "@/lib/api/administracion";
+import { crearClienteE01 } from "@/lib/api/e01/client";
 
 type ActividadFila = typeof actividades.$inferSelect;
 type ParticipanteFila = typeof participantes.$inferSelect;
@@ -38,19 +38,61 @@ type UsuarioFila = typeof usuarios.$inferSelect;
 export const hoyISO = () => new Date().toISOString().slice(0, 10);
 const horaCorta = (hora: string) => hora.slice(0, 5);
 
+/* ───────── Cliente de huéspedes (E01) ───────── */
+
+const MENSAJE_E01_NO_DISPONIBLE =
+  "No fue posible contactar al servicio de huéspedes (E01).";
+
+const mensajeDeErrorE01 = (error: unknown): string | null => {
+  if (typeof error !== "object" || error === null || !("detail" in error)) {
+    return null;
+  }
+  const detalle = (error as { detail: unknown }).detail;
+  if (typeof detalle === "string") return detalle;
+  if (Array.isArray(detalle)) {
+    const mensajes = detalle
+      .map((item) =>
+        typeof item === "object" && item !== null && "msg" in item
+          ? String((item as { msg: unknown }).msg)
+          : String(item)
+      )
+      .filter(Boolean);
+    if (mensajes.length > 0) return mensajes.join("; ");
+  }
+  return null;
+};
+
+/**
+ * Traduce un error HTTP de E01 a ApiError. Un 401/403 de E01 es un problema
+ * de configuración del servicio (token), no del usuario de la web.
+ */
+const errorHttpE01 = (
+  response: Response,
+  error: unknown,
+  mensaje: string
+): ApiError => {
+  if (response.status === 401 || response.status === 403) {
+    return new ApiError(
+      503,
+      "El servicio de huéspedes rechazó la autenticación del servicio.",
+      "E01_NO_AUTORIZADO"
+    );
+  }
+  return new ApiError(response.status, mensajeDeErrorE01(error) ?? mensaje);
+};
+
+/** Mantiene los ApiError de negocio y convierte fallos de red en 503. */
+const errorE01 = (fallo: unknown): ApiError => {
+  if (fallo instanceof ApiError) return fallo;
+  return new ApiError(503, MENSAJE_E01_NO_DISPONIBLE, "E01_NO_DISPONIBLE");
+};
+
 /* ───────── Mapeadores ───────── */
 
 const usuarioDTO = (fila: UsuarioFila): UsuarioAPI => ({
   id: fila.id,
   nombre: fila.nombre,
   rol: fila.rol as UsuarioAPI["rol"],
-});
-
-const huespedDTO = (fila: typeof huespedEstancia.$inferSelect): HuespedAPI => ({
-  numero_habitacion: fila.numeroHabitacion,
-  nombre_huesped: fila.nombreHuesped,
-  fecha_entrada: fila.fechaEntrada,
-  fecha_salida: fila.fechaSalida,
 });
 
 const participanteDTO = (fila: ParticipanteFila): ParticipanteAPI => ({
@@ -376,10 +418,29 @@ export async function listarParticipantes(
   return filas.map(participanteDTO);
 }
 
+async function validarHuespedEnE01(idHabitacion: string): Promise<HuespedAPI> {
+  try {
+    return await obtenerHuesped(idHabitacion);
+  } catch (fallo) {
+    if (fallo instanceof ApiError && fallo.status === 404) {
+      throw new ApiError(
+        409,
+        "No encontramos esa habitación. Las actividades son solo para huéspedes del hotel.",
+        "R01"
+      );
+    }
+    throw fallo;
+  }
+}
+
 export async function registrarParticipante(
   idActividad: string,
   idHabitacion: string
 ): Promise<ParticipanteAPI> {
+  // La estancia se valida contra E01 antes de abrir la transacción: no se
+  // retiene un lock de la web mientras Render puede estar despertando.
+  const huesped = await validarHuespedEnE01(idHabitacion);
+
   return db.transaction(async (tx) => {
     const [actividad] = await tx
       .select()
@@ -390,18 +451,6 @@ export async function registrarParticipante(
       throw noEncontrado(`No existe la actividad ${idActividad}.`);
     if (actividad.estado !== "Programada") {
       throw conflicto("La actividad ya está finalizada.");
-    }
-    const [huesped] = await tx
-      .select()
-      .from(huespedEstancia)
-      .where(eq(huespedEstancia.numeroHabitacion, idHabitacion))
-      .limit(1);
-    if (!huesped) {
-      throw new ApiError(
-        409,
-        "No encontramos esa habitación. Las actividades son solo para huéspedes del hotel.",
-        "R01"
-      );
     }
     const [existente] = await tx
       .select()
@@ -415,7 +464,7 @@ export async function registrarParticipante(
       .limit(1);
     if (existente) {
       throw conflicto(
-        `${huesped.nombreHuesped} ya está inscrito en esta actividad.`,
+        `${huesped.nombre_huesped} ya está inscrito en esta actividad.`,
         "YA_REGISTRADO"
       );
     }
@@ -431,7 +480,7 @@ export async function registrarParticipante(
       .values({
         idActividad,
         idHabitacion,
-        nombre: huesped.nombreHuesped,
+        nombre: huesped.nombre_huesped,
         asistencia: "Pendiente",
         numEquipo: null,
       })
@@ -970,34 +1019,42 @@ export async function eliminarUsuario(id: number): Promise<void> {
 }
 
 export async function listarHuespedes(q?: string): Promise<HuespedAPI[]> {
-  const filas = q
-    ? await db
-        .select()
-        .from(huespedEstancia)
-        .where(
-          or(
-            ilike(huespedEstancia.numeroHabitacion, `%${q}%`),
-            ilike(huespedEstancia.nombreHuesped, `%${q}%`)
-          )
-        )
-        .orderBy(asc(huespedEstancia.numeroHabitacion))
-    : await db
-        .select()
-        .from(huespedEstancia)
-        .orderBy(asc(huespedEstancia.numeroHabitacion));
-  return filas.map(huespedDTO);
+  try {
+    const { data, error, response } = await crearClienteE01().GET(
+      "/api/actividades/huespedes",
+      q ? { params: { query: { q } } } : {}
+    );
+    if (response.ok && data) return data;
+    throw errorHttpE01(
+      response,
+      error,
+      "No fue posible consultar las estancias de huéspedes."
+    );
+  } catch (fallo) {
+    throw errorE01(fallo);
+  }
 }
 
 export async function obtenerHuesped(
   numeroHabitacion: string
 ): Promise<HuespedAPI> {
-  const [fila] = await db
-    .select()
-    .from(huespedEstancia)
-    .where(eq(huespedEstancia.numeroHabitacion, numeroHabitacion))
-    .limit(1);
-  if (!fila) throw noEncontrado(`No existe la estancia ${numeroHabitacion}.`);
-  return huespedDTO(fila);
+  try {
+    const { data, error, response } = await crearClienteE01().GET(
+      "/api/actividades/huespedes/{numero_habitacion}",
+      { params: { path: { numero_habitacion: numeroHabitacion } } }
+    );
+    if (response.ok && data) return data;
+    if (response.status === 404) {
+      throw noEncontrado(`No existe la estancia ${numeroHabitacion}.`);
+    }
+    throw errorHttpE01(
+      response,
+      error,
+      `No fue posible consultar la estancia ${numeroHabitacion}.`
+    );
+  } catch (fallo) {
+    throw errorE01(fallo);
+  }
 }
 
 export async function verificarBaseDeDatos(): Promise<boolean> {

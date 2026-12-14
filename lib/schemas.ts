@@ -5,7 +5,7 @@ import { z } from "zod";
 export const numeroHabitacion = z
   .string()
   .regex(/^HAB-\d{3}$/, "Formato esperado: HAB-204");
-/* FK de participantes y resultados hacia huesped_estancia.numero_habitacion. */
+/* Habitación de la estancia (HAB-###); se valida contra E01 al registrar. */
 export const idHabitacion = numeroHabitacion;
 /* Código de la actividad: ACT-014. La secuencia no tiene límite artificial. */
 export const idActividad = z

@@ -83,7 +83,8 @@ El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
 ## Limitaciones conocidas (demo)
 
-- `HOY = "2026-11-18"` y `REGISTRO_HUESPEDES` están fijos en `lib/store.tsx`; en producción vendrían de la fecha real y del microservicio de Recepción.
+- Las estancias de huéspedes son propiedad de **E01** y se consultan por HTTP desde el BFF (`app/api/v1/huespedes/*` → `lib/db/consultas.ts`). La web ya no lee `huesped_estancia` para validar registros; solo guarda el snapshot del nombre en `participantes`.
+- E01 está en Render free y puede tardar en despertar; la resiliencia (timeout, reintentos, degradación) llega en la Fase 5. Si E01 no responde, el BFF devuelve 503 con un mensaje controlado.
 - La fecha del sistema es simulable desde el selector del encabezado (`components/FechaSistema.tsx`). Se guarda en `localStorage` y viaja a la API en el encabezado `X-Fecha-Sistema`; sin encabezado (curl, smoke tests) se usa la fecha real.
 - Cupos, listas de espera y rechazos (`R01`, `R02`, `YA_REGISTRADO`) están modelados en Zod, pero el flujo actual es una simulación local.
 - SRA-5 arma y valida el contrato de Administración (`PremioAdministracion`) y valida el acuse (`AcuseAdministracion`). En modo real usa `ADMINISTRACION_API_URL` y autenticación Basic con `ADMINISTRACION_API_USER` y `ADMINISTRACION_API_PASS`; solo se envía el premio del 1.º lugar.

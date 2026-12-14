@@ -12,7 +12,6 @@ import {
   asistenciaDesdeBool,
   type ActividadCrear,
   type AcuseAdministracion,
-  type HuespedAPI,
 } from "@/lib/schemas";
 import { api, ErrorApi } from "@/lib/api/client";
 import {
@@ -54,7 +53,6 @@ export const free = (actividad: Actividad) =>
 
 type Ctx = {
   actividades: Actividad[];
-  huespedes: HuespedAPI[];
   cargando: boolean;
   error: string | null;
   msg: { titulo: string; detalle: string } | null;
@@ -113,7 +111,6 @@ const mensajeDe = (error: unknown) =>
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [actividades, setActividades] = useState<Actividad[]>([]);
-  const [huespedes, setHuespedes] = useState<HuespedAPI[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Ctx["msg"]>(null);
@@ -139,12 +136,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const recargar = useCallback(async () => {
     setCargando(true);
     try {
-      const [actividadesApi, huespedesApi] = await Promise.all([
-        api.actividades.listar(),
-        api.huespedes.listar(),
-      ]);
+      const actividadesApi = await api.actividades.listar();
       setActividades(actividadesApi.map(aActividad));
-      setHuespedes(huespedesApi);
       setError(null);
     } catch (fallo) {
       setError(mensajeDe(fallo));
@@ -368,7 +361,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <C.Provider
       value={{
         actividades,
-        huespedes,
         cargando,
         error,
         msg,

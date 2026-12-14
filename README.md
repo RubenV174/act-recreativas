@@ -30,6 +30,12 @@ el cliente tipado se genera desde esa copia; el build no depende de la red.
 - Regenerar tipos: `pnpm openapi:generate`
 - Comprobar drift local: `pnpm contract:check` (con `E01_API_URL` definida)
 
+La web no llama a E01 desde el navegador: `app/api/v1/huespedes/*` actúa como
+BFF y usa el cliente tipado en el servidor, de modo que `E01_API_TOKEN` nunca
+llega al cliente. Para desarrollo local, E01 debe estar disponible en
+`E01_API_URL` (por ejemplo `http://127.0.0.1:8000`) y compartir el mismo
+`E01_API_TOKEN` que la web.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
