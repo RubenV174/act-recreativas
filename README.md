@@ -20,6 +20,16 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Contrato con E01
+
+La web consume el servicio de huéspedes **E01** (`E01-ActRecreativas`, FastAPI en
+Render) por HTTP. El contrato está **vendorizado** en `contracts/openapi.json` y
+el cliente tipado se genera desde esa copia; el build no depende de la red.
+
+- Guía del proceso: [`contracts/README.md`](contracts/README.md)
+- Regenerar tipos: `pnpm openapi:generate`
+- Comprobar drift local: `pnpm contract:check` (con `E01_API_URL` definida)
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

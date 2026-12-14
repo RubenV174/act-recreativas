@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Cliente generado desde contracts/openapi.json.
+    "lib/api/e01/schema.ts",
   ]),
 ]);
 

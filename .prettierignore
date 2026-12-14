@@ -10,3 +10,5 @@ public
 *.tsbuildinfo
 next-env.d.ts
 drizzle/
+lib/api/e01/schema.ts
+contracts/openapi.json

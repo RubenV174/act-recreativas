@@ -1,0 +1,458 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ActRec API",
+    "description": "Microservicio de actividades recreativas para Hotel Sierra Madre Resort",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/actividades/huespedes": {
+      "get": {
+        "tags": [
+          "Actividades"
+        ],
+        "summary": "Listar o buscar estancias",
+        "description": "Devuelve las estancias registradas, ordenadas por número de habitación. El parámetro opcional `q` filtra por número de habitación o por nombre del huésped. Requiere el token de servicio (`E01_API_TOKEN`).",
+        "operationId": "listar_huespedes_api_actividades_huespedes_get",
+        "security": [
+          {
+            "E01ServiceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 150
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texto a buscar en el número de habitación o en el nombre.",
+              "examples": [
+                "HAB-2"
+              ],
+              "title": "Q"
+            },
+            "description": "Texto a buscar en el número de habitación o en el nombre."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HuespedEstanciaResponse"
+                  },
+                  "title": "Response Listar Huespedes Api Actividades Huespedes Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de servicio o no es válido."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error al consultar las estancias en la base de datos."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Actividades"
+        ],
+        "summary": "Registrar la estancia de un huésped",
+        "description": "Registra o reemplaza la estancia asociada al número de habitación. El número de habitación debe tener el formato HAB-###. La fecha de salida debe ser igual o posterior a la fecha de entrada. Este endpoint permite hasta 10 solicitudes por minuto desde una misma dirección IP.",
+        "operationId": "registrar_huesped_api_actividades_huespedes_post",
+        "security": [
+          {
+            "E01ServiceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HuespedEstanciaCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuespedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de negocio devuelto por el manejador de **HuespedEstanciaException**.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                },
+                "example": {
+                  "detail": "Error en el registro de la estancia de huésped"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se superó el límite de solicitudes: 10 por minuto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                },
+                "example": {
+                  "detail": "Rate limit superado: 10 por 1 minuto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error al guardar la estancia en la base de datos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                },
+                "example": {
+                  "detail": "No fue posible registrar la estancia del huésped"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actividades/huespedes/{numero_habitacion}": {
+      "get": {
+        "tags": [
+          "Actividades"
+        ],
+        "summary": "Obtener la estancia de una habitación",
+        "description": "Devuelve la estancia registrada para el número de habitación indicado. Si no existe, responde 404. Requiere el token de servicio (`E01_API_TOKEN`).",
+        "operationId": "obtener_huesped_api_actividades_huespedes__numero_habitacion__get",
+        "security": [
+          {
+            "E01ServiceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "numero_habitacion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 7,
+              "maxLength": 7,
+              "pattern": "^HAB-[0-9]{3}$",
+              "description": "Número de habitación con formato HAB-###.",
+              "examples": [
+                "HAB-201"
+              ],
+              "title": "Numero Habitacion"
+            },
+            "description": "Número de habitación con formato HAB-###."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuespedEstanciaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de servicio o no es válido."
+          },
+          "404": {
+            "description": "No existe una estancia para la habitación indicada."
+          },
+          "422": {
+            "description": "El número de habitación no tiene el formato HAB-###."
+          },
+          "500": {
+            "description": "Error al consultar la estancia en la base de datos."
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Salud"
+        ],
+        "summary": "Comprobar el estado de la API",
+        "description": "Confirma que el servicio está disponible.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "examples": [
+              "ok"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "description": "Confirmación de que el servicio está disponible."
+      },
+      "HuespedEstanciaCreate": {
+        "properties": {
+          "numero_habitacion": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^HAB-[0-9]{3}$",
+            "title": "Numero Habitacion",
+            "description": "Número de habitación con formato HAB-###.",
+            "examples": [
+              "HAB-201"
+            ]
+          },
+          "nombre_huesped": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Nombre Huesped",
+            "description": "Nombre del huésped (entre 1 y 150 caracteres).",
+            "examples": [
+              "Juan Martínez"
+            ]
+          },
+          "fecha_entrada": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Entrada",
+            "description": "Fecha de inicio de la estancia."
+          },
+          "fecha_salida": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Salida",
+            "description": "Fecha de salida; debe ser igual o posterior a la fecha de entrada."
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero_habitacion",
+          "nombre_huesped",
+          "fecha_entrada",
+          "fecha_salida"
+        ],
+        "title": "HuespedEstanciaCreate",
+        "description": "Datos necesarios para registrar la estancia de un huésped."
+      },
+      "HuespedEstanciaResponse": {
+        "properties": {
+          "numero_habitacion": {
+            "type": "string",
+            "title": "Numero Habitacion"
+          },
+          "nombre_huesped": {
+            "type": "string",
+            "title": "Nombre Huesped"
+          },
+          "fecha_entrada": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Entrada"
+          },
+          "fecha_salida": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Salida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero_habitacion",
+          "nombre_huesped",
+          "fecha_entrada",
+          "fecha_salida"
+        ],
+        "title": "HuespedEstanciaResponse",
+        "description": "Datos de una estancia registrada."
+      },
+      "HuespedResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "Indica si el registro fue exitoso."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Mensaje de confirmación."
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message"
+        ],
+        "title": "HuespedResponse",
+        "description": "Confirmación de que la estancia fue registrada."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "E01ServiceToken": {
+        "type": "http",
+        "description": "Token de servicio compartido entre la web y E01. Se envía como `Authorization: Bearer <E01_API_TOKEN>`.",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Actividades",
+      "description": "Operaciones de gestión de huéspedes y sus estancias."
+    },
+    {
+      "name": "Salud",
+      "description": "Comprobaciones del estado del servicio."
+    }
+  ]
+}

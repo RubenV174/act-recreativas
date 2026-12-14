@@ -14,11 +14,16 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
-    "api:smoke": "tsx scripts/smoke-test.ts"
+    "api:smoke": "tsx scripts/smoke-test.ts",
+    "openapi:generate": "openapi-typescript contracts/openapi.json -o lib/api/e01/schema.ts",
+    "openapi:check": "pnpm openapi:generate && git diff --exit-code -- lib/api/e01/schema.ts",
+    "contract:sync": "node scripts/sync-e01-contract.mjs",
+    "contract:check": "node scripts/sync-e01-contract.mjs --check"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "next": "16.4.6",
+    "openapi-fetch": "^0.17.0",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,6 +42,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.16.0",
     "eslint-config-next": "16.4.6",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",

@@ -29,6 +29,9 @@ pnpm start      # servir el build
 pnpm lint       # ESLint
 pnpm typecheck  # tsc --noEmit
 pnpm format     # Prettier sobre todo el repo
+pnpm openapi:generate  # regenera el cliente TS desde contracts/openapi.json
+pnpm openapi:check     # verifica que el cliente generado esté actualizado
+pnpm contract:check    # compara la copia local con /openapi.json de E01
 ```
 
 Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm lint`.
@@ -47,6 +50,15 @@ Antes de dar por terminado un cambio ejecuta al menos `pnpm typecheck` y `pnpm l
 - `components/ui.tsx` — primitivas compartidas: `Icon`, `Badge`, `Alert`, `PageHead`, `Dialog`, `ActSelect`.
 - `lib/store.tsx` — estado global en memoria (React Context) y datos de demo.
 - `lib/schemas.ts` — esquemas Zod y tipos inferidos; **fuente de verdad** de los contratos.
+
+### Contrato con E01
+
+- `contracts/openapi.json` — copia vendorizada del contrato de E01 (no editar a mano).
+- `lib/api/e01/schema.ts` — tipos generados con `openapi-typescript` (no editar a mano).
+- `lib/api/e01/client.ts` — cliente tipado `openapi-fetch`; solo se usa en el servidor.
+- `contracts/README.md` — flujo de actualización, drift y comandos.
+
+El build de la web usa solo la copia local; no descarga el contrato en build time.
 
 El alias `@/*` apunta a la raíz del repositorio (`tsconfig.json`).
 
